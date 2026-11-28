@@ -1,0 +1,18 @@
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id in ['com.android.library', 'com.android.application']) {
+                useModule("com.android.tools.build:gradle:${requested.version}")
+            } else if (requested.id.id in ['org.jetbrains.kotlin.android', 'org.jetbrains.kotlin.jvm']) {
+                useModule("org.jetbrains.kotlin:kotlin-gradle-plugin:${requested.version}")
+            }
+        }
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories { google(); mavenCentral() }
+}
+rootProject.name = 'MiniUI'
+include ':miniui-tokens', ':miniui-view', ':sample'

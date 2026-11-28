@@ -1,0 +1,33 @@
+plugins {
+    id 'com.android.library' version '8.1.0' apply false
+    id 'com.android.application' version '8.1.0' apply false
+    id 'org.jetbrains.kotlin.android' version '1.9.20' apply false
+    id 'org.jetbrains.kotlin.jvm' version '1.9.20' apply false
+}
+
+allprojects {
+    group = 'mini.ui'
+    version = '0.1.0'
+
+    plugins.withId('maven-publish') {
+        publishing.publications.withType(MavenPublication).configureEach {
+            pom {
+                name = project.name
+                description = project.name == 'miniui-tokens' ? 'MiniUI 手表界面设计变量' : 'MiniUI 手表原生 View 组件库'
+                url = 'https://github.com/Mooncyer/MiniUI'
+                licenses {
+                    license {
+                        name = 'AGPL-3.0-only'
+                        url = 'https://www.gnu.org/licenses/agpl-3.0.html'
+                        distribution = 'repo'
+                    }
+                }
+                scm {
+                    connection = 'scm:git:https://github.com/Mooncyer/MiniUI.git'
+                    url = 'https://github.com/Mooncyer/MiniUI'
+                    tag = "v${project.version}"
+                }
+            }
+        }
+    }
+}

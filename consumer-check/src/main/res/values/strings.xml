@@ -1,0 +1,5 @@
+<resources>
+    <string name="title">MiniUI 接入示例</string>
+    <string name="dark">深色主题</string>
+    <string name="light">浅色主题</string>
+</resources>

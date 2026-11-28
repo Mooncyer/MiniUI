@@ -1,0 +1,64 @@
+package mini.ui
+
+import java.io.File
+import java.util.Locale
+
+/** 在构建时导出 JSON；Android 渲染层直接使用 Kotlin 定义。 */
+object TokenExport {
+    @JvmStatic
+    fun main(args: Array<String>) {
+        require(args.size == 1) { "Usage: TokenExport <output.json>" }
+        File(args.single()).apply {
+            parentFile?.mkdirs()
+            writeText(render())
+        }
+    }
+
+    internal fun render(): String {
+        val d = MiniTokens.Dark.dimensions
+        check(d == MiniTokens.Light.dimensions)
+        val dp = mapOf(
+            "spaceXs" to d.spaceXs, "spaceSm" to d.spaceSm, "spaceMd" to d.spaceMd,
+            "touchMin" to d.touchMin, "radius" to d.radius, "mediaRadius" to d.mediaRadius,
+            "pageMargin" to d.pageMargin, "mediaGap" to d.mediaGap,
+        )
+        val sp = mapOf("title" to d.titleSp, "body" to d.bodySp, "caption" to d.captionSp)
+        val percent = mapOf("roundHorizontal" to d.roundHorizontalPercent, "roundVertical" to d.roundVerticalPercent)
+        return buildString {
+            appendLine("{")
+            appendLine("  \"schemaVersion\": 1,")
+            appendLine("  \"colorFormat\": \"#AARRGGBB\",")
+            appendLine("  \"dark\": ${colors(MiniTokens.Dark.colors)},")
+            appendLine("  \"light\": ${colors(MiniTokens.Light.colors)},")
+            appendLine("  \"dimensionsDp\": ${numberObject(dp)},")
+            appendLine("  \"textSp\": ${numberObject(sp)},")
+            appendLine("  \"safeMarginPercent\": ${numberObject(percent)},")
+            appendLine("  \"layout\": ${numberObject(mapOf(
+                "minimumTwoColumnContentWidthDp" to MiniLayout.MIN_TWO_COLUMN_WIDTH_DP,
+                "maximumTwoColumnFontScale" to MiniLayout.MAX_TWO_COLUMN_FONT_SCALE,
+            ))},")
+            appendLine("  \"primaryGradient\": {")
+            appendLine("    \"dark\": ${gradient(MiniTokens.Dark.gradient)},")
+            appendLine("    \"light\": ${gradient(MiniTokens.Light.gradient)}")
+            appendLine("  }")
+            appendLine("}")
+        }
+    }
+
+    private fun colors(c: MiniColors) = linkedMapOf(
+        "background" to c.background, "surface" to c.surface, "onBackground" to c.onBackground,
+        "onSurface" to c.onSurface, "muted" to c.muted, "accent" to c.accent, "onAccent" to c.onAccent,
+        "outline" to c.outline, "focus" to c.focus, "danger" to c.danger, "pressOverlay" to c.pressOverlay,
+        "neutralRipple" to c.neutralRipple,
+    ).entries.joinToString(",\n", "{\n", "\n  }") { (role, value) -> "    \"$role\": ${hex(value)}" }
+
+    private fun numberObject(values: Map<String, Number>) = values.entries.joinToString(", ", "{", "}") { (key, value) ->
+        "\"$key\": $value"
+    }
+
+    private fun gradient(g: MiniGradient?): String = if (g == null) "null" else
+        "{\"angleDegreesCss\": ${g.angleDegrees}, \"stops\": [" +
+            "{\"offset\": 0, \"color\": ${hex(g.startColor)}}, {\"offset\": 1, \"color\": ${hex(g.endColor)}}]}"
+
+    private fun hex(argb: Int) = String.format(Locale.ROOT, "\"#%08X\"", argb)
+}

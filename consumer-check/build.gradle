@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application' version '8.1.0' apply false
+    id 'org.jetbrains.kotlin.android' version '1.9.20' apply false
+}
+
+subprojects {
+    apply plugin: 'com.android.application'
+    apply plugin: 'org.jetbrains.kotlin.android'
+
+    def material = name == 'material'
+    def namespaceName = 'mini.ui.consumercheck'
+    def shared = rootProject.file('src')
+    android {
+        namespace namespaceName
+        compileSdk 35
+        defaultConfig {
+            applicationId "${namespaceName}.${project.name}"
+            minSdk 23
+            targetSdk material ? 35 : 30
+            versionCode 1
+            versionName '0.1.0'
+        }
+        sourceSets.main {
+            manifest.srcFile new File(shared, 'main/AndroidManifest.xml')
+            kotlin.srcDir new File(shared, 'main/kotlin')
+            res.srcDirs new File(shared, 'main/res'), new File(shared, "${project.name}/res")
+        }
+        compileOptions {
+            sourceCompatibility material ? JavaVersion.VERSION_17 : JavaVersion.VERSION_1_8
+            targetCompatibility material ? JavaVersion.VERSION_17 : JavaVersion.VERSION_1_8
+        }
+        kotlinOptions { jvmTarget = material ? '17' : '1.8' }
+    }
+    dependencies {
+        implementation 'mini.ui:miniui-view:0.1.0'
+        if (material) {
+            implementation 'com.google.android.material:material:1.12.0'
+            implementation 'androidx.recyclerview:recyclerview:1.3.2'
+        }
+    }
+}

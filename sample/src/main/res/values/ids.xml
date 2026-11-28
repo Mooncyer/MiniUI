@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="sample_scroll" type="id" />
+    <item name="sample_gallery" type="id" />
+    <item name="sample_directory" type="id" />
+    <item name="sample_settings" type="id" />
+    <item name="sample_cover" type="id" />
+    <item name="sample_gallery_link" type="id" />
+    <item name="sample_settings_link" type="id" />
+    <item name="sample_reset" type="id" />
+</resources>

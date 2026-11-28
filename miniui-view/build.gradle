@@ -1,0 +1,38 @@
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.android'
+    id 'maven-publish'
+}
+
+android {
+    namespace 'mini.ui'
+    compileSdk 35
+    defaultConfig {
+        minSdk 23
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    kotlinOptions { jvmTarget = '1.8' }
+    publishing { singleVariant('release') { withSourcesJar() } }
+}
+
+dependencies {
+    api project(':miniui-tokens')
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}
+
+publishing {
+    repositories {
+        maven { name = 'MiniUi'; url = rootProject.layout.buildDirectory.dir('maven') }
+    }
+    publications {
+        release(MavenPublication) {
+            afterEvaluate { from components.release }
+        }
+    }
+}
