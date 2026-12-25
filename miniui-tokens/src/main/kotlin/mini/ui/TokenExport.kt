@@ -16,14 +16,18 @@ object TokenExport {
 
     internal fun render(): String {
         val d = MiniTokens.Dark.dimensions
-        check(d == MiniTokens.Light.dimensions)
-        val dp = mapOf(
+        check(d == MiniTokens.Light.dimensions) { "Dark and Light dimensions must match" }
+        val dp = linkedMapOf(
             "spaceXs" to d.spaceXs, "spaceSm" to d.spaceSm, "spaceMd" to d.spaceMd,
             "touchMin" to d.touchMin, "radius" to d.radius, "mediaRadius" to d.mediaRadius,
             "pageMargin" to d.pageMargin, "mediaGap" to d.mediaGap,
         )
-        val sp = mapOf("title" to d.titleSp, "body" to d.bodySp, "caption" to d.captionSp)
-        val percent = mapOf("roundHorizontal" to d.roundHorizontalPercent, "roundVertical" to d.roundVerticalPercent)
+        val sp = linkedMapOf("title" to d.titleSp, "body" to d.bodySp, "caption" to d.captionSp)
+        val percent = linkedMapOf("roundHorizontal" to d.roundHorizontalPercent, "roundVertical" to d.roundVerticalPercent)
+        val layout = linkedMapOf<String, Number>(
+            "minimumTwoColumnContentWidthDp" to MiniLayout.MIN_TWO_COLUMN_WIDTH_DP,
+            "maximumTwoColumnFontScale" to MiniLayout.MAX_TWO_COLUMN_FONT_SCALE,
+        )
         return buildString {
             appendLine("{")
             appendLine("  \"schemaVersion\": 1,")
@@ -33,10 +37,7 @@ object TokenExport {
             appendLine("  \"dimensionsDp\": ${numberObject(dp)},")
             appendLine("  \"textSp\": ${numberObject(sp)},")
             appendLine("  \"safeMarginPercent\": ${numberObject(percent)},")
-            appendLine("  \"layout\": ${numberObject(mapOf(
-                "minimumTwoColumnContentWidthDp" to MiniLayout.MIN_TWO_COLUMN_WIDTH_DP,
-                "maximumTwoColumnFontScale" to MiniLayout.MAX_TWO_COLUMN_FONT_SCALE,
-            ))},")
+            appendLine("  \"layout\": ${numberObject(layout)},")
             appendLine("  \"primaryGradient\": {")
             appendLine("    \"dark\": ${gradient(MiniTokens.Dark.gradient)},")
             appendLine("    \"light\": ${gradient(MiniTokens.Light.gradient)}")
@@ -53,12 +54,17 @@ object TokenExport {
     ).entries.joinToString(",\n", "{\n", "\n  }") { (role, value) -> "    \"$role\": ${hex(value)}" }
 
     private fun numberObject(values: Map<String, Number>) = values.entries.joinToString(", ", "{", "}") { (key, value) ->
+        if (value is Float) require(value.isFinite()) { "Non-finite value for $key: $value" }
+        if (value is Double) require(value.isFinite()) { "Non-finite value for $key: $value" }
         "\"$key\": $value"
     }
 
-    private fun gradient(g: MiniGradient?): String = if (g == null) "null" else
-        "{\"angleDegreesCss\": ${g.angleDegrees}, \"stops\": [" +
+    private fun gradient(g: MiniGradient?): String {
+        if (g == null) return "null"
+        require(g.angleDegrees.isFinite()) { "angleDegrees must be finite" }
+        return "{\"angleDegreesCss\": ${g.angleDegrees}, \"stops\": [" +
             "{\"offset\": 0, \"color\": ${hex(g.startColor)}}, {\"offset\": 1, \"color\": ${hex(g.endColor)}}]}"
+    }
 
     private fun hex(argb: Int) = String.format(Locale.ROOT, "\"#%08X\"", argb)
 }

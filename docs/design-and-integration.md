@@ -49,12 +49,40 @@ page.addView(ScrollView(this).apply { isFillViewport = true; addView(content) })
 setContentView(page)
 ```
 
-`MiniUi` 还提供图标按钮、带长按动作的列表行、带数值的离散滑块、单选组、可重复绑定封面卡、空态/加载/错误态、确认框。按钮图标必须提供本地化描述。组件不拉取、解码或缓存封面，RecyclerView 的 ViewHolder 中创建一次封面卡，绑定时更新图像、标题和回调，回收时按宿主图像管线取消旧请求。主题切换时重新创建组件并恢复宿主状态；不要让 View 成为设置值的唯一来源。程序绑定不应被当作用户变化。操作文案、文件读写、导航、权限、阅读分页和看图缩放仍由 MiniPic / MiniRead 各自实现。
+`MiniUi` 还提供图标按钮、带长按动作的列表行、带数值的离散滑块、单选组、可重复绑定封面卡、空态/加载/错误态、确认框。按钮图标必须提供本地化描述。`confirm()` 必须使用 Activity（或带窗口令牌的界面）Context，不可传入 Application Context；弹窗内部采用 `background` 色面加描边与圆屏安全留白，并对确认按钮做了防双击保护。`MiniPage` 重写 `onApplyWindowInsets()`，若宿主需监听输入法（IME）边距，可在自定义监听器内回调 `view.onApplyWindowInsets(insets)` 以保留安全区处理。
+
+组件不拉取、解码或缓存封面，在 `RecyclerView.ViewHolder` 中创建一次封面卡，绑定时更新图像、标题和回调，回收时按宿主图像管线取消旧请求（完整可编译示例见 [MediaListHost.kt](../consumer-check/src/material/kotlin/mini/ui/consumercheck/MediaListHost.kt)）：
+
+```kotlin
+class MediaCardAdapter(private val ui: MiniUi) : RecyclerView.Adapter<MediaCardAdapter.Holder>() {
+    class Holder(val card: MiniMediaCard) : RecyclerView.ViewHolder(card)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
+        Holder(ui.mediaCard().apply {
+            layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        })
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val item = items[position]
+        holder.card.bind(item.title, placeholder) { open(item) }
+        imageLoader.load(item.uri) { drawable -> holder.card.bind(item.title, drawable) { open(item) } }
+    }
+
+    override fun onViewRecycled(holder: Holder) {
+        imageLoader.cancel(holder.card)
+        holder.card.bind("", null, null)
+    }
+}
+```
+
+主题切换时重新创建组件并恢复宿主状态；不要让 View 成为设置值的唯一来源。程序绑定不应被当作用户变化。操作文案、文件读写、导航、权限、阅读分页和看图缩放仍由 MiniPic / MiniRead 各自实现。
 
 ## OPPO Watch 表冠
 
 ```kotlin
 private val crown = CrownDispatcher(CrownMode.OPPO, pixelsPerUnit = 4f)
+// 如需按 dp 而非裸像素校准灵敏度，可使用：
+// private val crown = CrownDispatcher.fromDp(CrownMode.OPPO, context, dpPerUnit = 2f)
 
 // 挂载或切换页面时，将 target 指向当前可滚动的 View。
 // 不再处理表冠事件时，将 target 设为 null。
@@ -64,9 +92,11 @@ override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
 }
 ```
 
-OWW211 的表冠底层上报 `REL_WHEEL`，需在 Activity 默认分派前读取 `ACTION_SCROLL`。OPPO 模式取 `VSCROLL → SCROLL → HSCROLL` 的首个非零有限值，不强制 `SOURCE_ROTARY_ENCODER`；在通用设备上默认用 `STANDARD`，要求标准 source 与 `AXIS_SCROLL`。不要在整个应用永久启用兼容拦截：只注册当前明确需要滚动的目标，OPPO 模式也可能看到鼠标滚轮事件。建议在自定义阅读/看图手势之前决定由谁处理当前页面；同一输入只由一处消费。
+OWW211 的表冠底层上报 `REL_WHEEL`，需在 Activity 默认分派前读取 `ACTION_SCROLL`。`OPPO` 模式取 `VSCROLL → SCROLL → HSCROLL` 的首个非零有限值并统一映射为纵向 `scrollBy(0, pixels)`（兼容部分手表固件把旋钮映射为横向轴的情况），不强制 `SOURCE_ROTARY_ENCODER`；在通用设备上默认用 `STANDARD`，要求 `SOURCE_ROTARY_ENCODER` 与 `AXIS_SCROLL`，注意 **`STANDARD` 仅在 API 26+ 生效（API 23–25 下始终返回 `false`）**。
 
-当有效事件交给当前已附着、可见的目标时，即使增量还不足一像素或已经滚到边缘也会消费，避免进入不兼容的 WearVision 路径。切换目标和灵敏度会清空累计值。`4f` 是样例起点，不是设备校准常量。库不注入 `uses-library` 或任何权限；宿主可选声明 `com.google.android.wearable` 不能替代输入拦截。机械旋钮必须在真机验收，`adb shell input roll` 不是等效输入。
+不要在整个应用永久启用兼容拦截：只注册当前明确需要滚动的目标（适用于 `ScrollView` / `RecyclerView` 等响应 `scrollBy(0, y)` 的视图，**不适用于 `ListView`**），`OPPO` 模式也可能看到鼠标滚轮事件。`CrownDispatcher` 内部以弱引用持有 `target` 以降低泄漏风险，但离开页面或弹窗遮挡时仍应主动将 `target` 设为 `null` 以防误滚。建议在自定义阅读/看图手势之前决定由谁处理当前页面；同一输入只由一处消费。
+
+当有效事件交给当前已附着、可见的目标时，即使增量还不足一像素或已经滚到边缘也会消费，避免进入不兼容的 WearVision 路径。切换目标和灵敏度会清空累计值。`pixelsPerUnit = 4f` 单位为物理像素，仅是样例起点，不是设备校准常量；跨 DPI 可改用 `CrownDispatcher.fromDp()`。库不注入 `uses-library` 或任何权限；宿主可选声明 `com.google.android.wearable` 不能替代输入拦截。机械旋钮必须在真机验收，`adb shell input roll` 不是等效输入。
 
 ## 适配新渲染器
 

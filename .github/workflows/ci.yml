@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "*-beta", "release/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run Python tool unit tests
+        run: python3 -m unittest discover -s tools/tests -v
+
+      - name: Run JVM tests, Lint, sample release, and androidTest APKs
+        run: |
+          ./gradlew \
+            :miniui-tokens:test \
+            :miniui-view:testDebugUnitTest \
+            :miniui-view:lintDebug \
+            :sample:lintDebug \
+            :sample:assembleRelease \
+            :miniui-view:assembleDebugAndroidTest \
+            :sample:assembleDebugAndroidTest
+
+      - name: Export tokens and publish local Maven artifacts
+        run: |
+          ./gradlew \
+            :miniui-tokens:exportTokens \
+            :miniui-tokens:publishReleasePublicationToMiniUiRepository \
+            :miniui-view:publishReleasePublicationToMiniUiRepository
+          python3 -m json.tool miniui-tokens/build/exports/miniui-tokens.json > /dev/null
+
+      - name: Build and lint consumer-check hosts (Debug + R8 Release)
+        run: |
+          ./gradlew -p consumer-check \
+            :platform:assembleDebug \
+            :platform:assembleRelease \
+            :platform:lintDebug \
+            :material:assembleDebug \
+            :material:assembleRelease \
+            :material:lintDebug
+
+      - name: Package Maven ZIP and SHA256SUMS
+        run: python3 tools/package-maven.py --apk sample/build/outputs/apk/release/sample-release.apk

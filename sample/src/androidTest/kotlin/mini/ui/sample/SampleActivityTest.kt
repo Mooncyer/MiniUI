@@ -2,6 +2,7 @@ package mini.ui.sample
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.os.SystemClock
 import android.view.InputDevice
@@ -9,12 +10,15 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ScrollView
+import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.util.Locale
 import mini.ui.MiniRadioGroup
 import mini.ui.MiniSeekRow
 import mini.ui.MiniTokens
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,11 +34,7 @@ class SampleActivityTest {
             val scroll = scroll()
             assertNotNull(findViewById<View>(R.id.sample_gallery))
             assertTrue(scroll.canScrollVertically(1))
-            val now = SystemClock.uptimeMillis()
-            val pointer = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE }
-            val coords = MotionEvent.PointerCoords().apply { setAxisValue(MotionEvent.AXIS_VSCROLL, -33f) }
-            val event = MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1, arrayOf(pointer), arrayOf(coords),
-                0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
+            val event = scrollEvent(-33f)
             try {
                 assertTrue(dispatchGenericMotionEvent(event))
                 assertTrue(scroll.scrollY > 0)
@@ -45,6 +45,46 @@ class SampleActivityTest {
             val cover = scroll.descendants().first { it.contentDescription == getString(R.string.album_ridge) }
             assertTrue(cover.performClick())
             assertNotNull(findViewById<View>(R.id.sample_cover))
+            val previous = descendants().first { it.contentDescription == getString(R.string.previous_album) }
+            val next = descendants().first { it.contentDescription == getString(R.string.next_album) }
+            assertFalse(previous.isEnabled)
+            assertTrue(next.isEnabled)
+            assertTrue(next.performClick())
+            assertTrue(descendants().first { it.contentDescription == getString(R.string.previous_album) }.isEnabled)
+        }
+    }
+
+    @Test fun directoryOpensNoteDetailWithStableId() = withFixtureSettings {
+        withActivity(page = "directory") {
+            assertNotNull(findViewById<View>(R.id.sample_directory))
+            val noteRow = scroll().descendants().first { it.contentDescription?.toString()?.startsWith(getString(R.string.note_ridge)) == true }
+            assertTrue(noteRow.performClick())
+            assertNotNull(findViewById<View>(R.id.sample_note))
+        }
+    }
+
+    @Test fun emptyNotesStateAndRestoreActionWork() = withFixtureSettings {
+        assertTrue(preferences.edit().putBoolean("notes", false).commit())
+        withActivity(page = "directory") {
+            val texts = scroll().descendants().filterIsInstance<TextView>().map { it.text.toString() }.toList()
+            assertTrue(texts.contains(getString(R.string.no_notes)))
+            val restore = scroll().descendants().first { it is TextView && it.text.toString() == getString(R.string.restore_notes) }
+            assertTrue(restore.performClick())
+            assertTrue(preferences.getBoolean("notes", false))
+        }
+    }
+
+    @Test fun disabledCrownStopsScrollingEvents() = withFixtureSettings {
+        assertTrue(preferences.edit().putBoolean("crown", false).commit())
+        withActivity {
+            val scroll = scroll()
+            val event = scrollEvent(-33f)
+            try {
+                dispatchGenericMotionEvent(event)
+                assertEquals(0, scroll.scrollY)
+            } finally {
+                event.recycle()
+            }
         }
     }
 
@@ -67,6 +107,15 @@ class SampleActivityTest {
         }
     }
 
+    @Test fun englishResourcesLoadCleanly() {
+        val base = instrumentation.targetContext
+        val config = Configuration(base.resources.configuration).apply { setLocale(Locale.ENGLISH) }
+        val english = base.createConfigurationContext(config)
+        assertEquals("Albums", english.getString(R.string.gallery))
+        assertEquals("Notes", english.getString(R.string.directory))
+        assertEquals("Settings", english.getString(R.string.settings))
+    }
+
     @Test fun baselineAndLibraryUseTheSameGalleryAndDirectoryGeometry() = withFixtureSettings {
         for (page in listOf("gallery", "directory")) {
             val dimensions = ArrayList<Pair<Int, Int>>(2)
@@ -79,6 +128,14 @@ class SampleActivityTest {
             }
             assertEquals("$page native baseline size differs", dimensions[0], dimensions[1])
         }
+    }
+
+    private fun scrollEvent(vscroll: Float): MotionEvent {
+        val now = SystemClock.uptimeMillis()
+        val pointer = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE }
+        val coords = MotionEvent.PointerCoords().apply { setAxisValue(MotionEvent.AXIS_VSCROLL, vscroll) }
+        return MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1, arrayOf(pointer), arrayOf(coords),
+            0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
     }
 
     private fun withFixtureSettings(test: () -> Unit) {
@@ -117,6 +174,7 @@ class SampleActivityTest {
     }
 
     private fun MainActivity.scroll() = findViewById<ScrollView>(R.id.sample_scroll)
+    private fun MainActivity.descendants(): Sequence<View> = window.decorView.descendants()
 
     private fun View.descendants(): Sequence<View> = sequence {
         yield(this@descendants)

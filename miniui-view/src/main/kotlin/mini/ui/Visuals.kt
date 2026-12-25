@@ -50,13 +50,15 @@ internal fun interactionBackground(
     radiusDp: Int = tokens.dimensions.radius,
     primary: Boolean = false,
     gradient: MiniGradient? = null,
+    outlineColor: Int? = null,
 ): RippleDrawable {
     val colors = tokens.colors
     val radius = context.dp(radiusDp).toFloat()
     val focusStroke = context.dp(2).coerceAtLeast(1)
+    val normalStroke = context.dp(1).coerceAtLeast(1)
     val focusColor = if (primary) colors.onAccent else colors.focus
     val disabledFill = if (primary) colors.surface else fill
-    val content = if (gradient == null) {
+    val content = if (gradient == null && outlineColor == null) {
         // 将纯色填充与焦点描边状态交给绘制它们的 Drawable，
         // 避免嵌套选择器还需从初始空状态切换。
         GradientDrawable().apply {
@@ -66,6 +68,13 @@ internal fun interactionBackground(
                 arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf(android.R.attr.state_focused), intArrayOf()),
                 intArrayOf(Color.TRANSPARENT, focusColor, Color.TRANSPARENT),
             ))
+        }
+    } else if (gradient == null) {
+        val border = checkNotNull(outlineColor)
+        StateListDrawable().apply {
+            addState(intArrayOf(-android.R.attr.state_enabled), rounded(disabledFill, radius, normalStroke, border))
+            addState(intArrayOf(android.R.attr.state_focused), rounded(fill, radius, focusStroke, focusColor))
+            addState(intArrayOf(), rounded(fill, radius, normalStroke, border))
         }
     } else {
         StateListDrawable().apply {
@@ -79,10 +88,14 @@ internal fun interactionBackground(
     return RippleDrawable(stateColor(ripple, Color.TRANSPARENT), content, rounded(Color.WHITE, radius)).apply { mutate() }
 }
 
+internal fun withAlpha(argb: Int, alpha: Int): Int =
+    (argb and 0x00FFFFFF) or (alpha.coerceIn(0, 255) shl 24)
+
 internal data class GradientLine(val x0: Float, val y0: Float, val x1: Float, val y1: Float)
 
 /** 将 CSS 渐变的两个对角投影到经过中心的直线上，作为渐变端点。 */
 internal fun gradientLine(width: Float, height: Float, angleDegrees: Float): GradientLine {
+    require(angleDegrees.isFinite()) { "angleDegrees must be finite" }
     val radians = Math.toRadians(angleDegrees.toDouble())
     val dx = sin(radians).toFloat()
     val dy = -cos(radians).toFloat()
@@ -100,6 +113,8 @@ internal class MiniGradientDrawable(
 ) : Drawable() {
     private val box = RectF()
     private val strokeBox = RectF()
+    private val strokeBaseAlpha = Color.alpha(strokeColor)
+    private var drawableAlpha = 255
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gradient.startColor }
     private val stroke = if (strokeWidth == 0) null else Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = strokeColor
@@ -138,10 +153,13 @@ internal class MiniGradientDrawable(
     }
 
     override fun setAlpha(alpha: Int) {
-        fill.alpha = alpha
-        stroke?.alpha = alpha
+        drawableAlpha = alpha.coerceIn(0, 255)
+        fill.alpha = drawableAlpha
+        stroke?.alpha = (strokeBaseAlpha * drawableAlpha + 127) / 255
         invalidateSelf()
     }
+
+    override fun getAlpha(): Int = drawableAlpha
 
     override fun setColorFilter(colorFilter: ColorFilter?) {
         fill.colorFilter = colorFilter

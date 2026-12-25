@@ -3,6 +3,7 @@ package mini.ui
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,6 +22,12 @@ class MiniTokensTest {
             }
             assertTrue(contrast(c.onAccent, c.accent) >= 4.5)
             assertTrue(contrast(c.onAccent, over(c.pressOverlay, c.accent)) >= 4.5)
+            // 确认框内按钮与背景层通过色面差异与描边共同区分。
+            assertNotEquals(c.background, c.surface)
+            assertTrue(contrast(c.outline, c.background) >= 3)
+            assertTrue(contrast(c.outline, c.surface) >= 3)
+            val disabledTrack = over((c.outline and 0x00FFFFFF) or (0x61 shl 24), c.surface)
+            assertTrue(contrast(c.muted, disabledTrack) >= 3)
         }
     }
 
@@ -44,15 +51,61 @@ class MiniTokensTest {
         assertEquals(1, MiniLayout.columns(240f, 1f, true))
         assertEquals(1, MiniLayout.columns(240f, 2f, false))
         assertEquals(1, MiniLayout.columns(Float.NaN, 1f, false))
+        assertEquals(1, MiniLayout.columns(Float.POSITIVE_INFINITY, 1f, false))
+        assertEquals(1, MiniLayout.columns(-100f, 1f, false))
+        assertEquals(1, MiniLayout.columns(200f, 0f, false))
+        assertEquals(1, MiniLayout.columns(200f, -1f, false))
     }
 
-    @Test fun exportedSchemaUsesStableRoleNamesAndUnits() {
-        val result = TokenExport.render()
-        for (part in listOf(
-            "\"schemaVersion\": 1", "\"colorFormat\": \"#AARRGGBB\"", "\"dimensionsDp\"", "\"textSp\"",
-            "\"touchMin\": 48", "\"title\": 20", "\"angleDegreesCss\": 120.0", "\"#FFA1C4FD\"",
-            "\"#FFC2E9FB\"", "\"light\": null", "\"roundHorizontal\": 14",
-        )) assertTrue("Missing $part", result.contains(part))
+    @Test(expected = IllegalArgumentException::class)
+    fun gradientRejectsNanAngle() { MiniGradient(Float.NaN, 0xFF000000.toInt(), 0xFFFFFFFF.toInt()) }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun gradientRejectsInfiniteAngle() { MiniGradient(Float.POSITIVE_INFINITY, 0xFF000000.toInt(), 0xFFFFFFFF.toInt()) }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun dimensionsRejectInvalidTouchTarget() { MiniDimensions(touchMin = 0) }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun dimensionsRejectExcessiveRoundMargin() { MiniDimensions(roundHorizontalPercent = 50) }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun dimensionsRejectNegativeSpacing() { MiniDimensions(spaceSm = -1) }
+
+    @Test fun exportedSchemaIsValidJsonWithStableRolesAndUnits() {
+        val raw = TokenExport.render()
+        @Suppress("UNCHECKED_CAST")
+        val root = StrictJsonParser(raw).parse() as Map<String, Any?>
+        assertEquals(1.0, root["schemaVersion"])
+        assertEquals("#AARRGGBB", root["colorFormat"])
+        val hexPattern = Regex("^#[0-9A-F]{8}$")
+        val expectedRoles = setOf(
+            "background", "surface", "onBackground", "onSurface", "muted", "accent",
+            "onAccent", "outline", "focus", "danger", "pressOverlay", "neutralRipple",
+        )
+        for (theme in listOf("dark", "light")) {
+            @Suppress("UNCHECKED_CAST")
+            val colors = root[theme] as Map<String, Any?>
+            assertEquals(expectedRoles, colors.keys)
+            colors.values.forEach { value ->
+                assertTrue("Expected ARGB hex, got $value", value is String && hexPattern.matches(value))
+            }
+        }
+        @Suppress("UNCHECKED_CAST")
+        val dims = root["dimensionsDp"] as Map<String, Any?>
+        assertEquals(48.0, dims["touchMin"])
+        @Suppress("UNCHECKED_CAST")
+        val text = root["textSp"] as Map<String, Any?>
+        assertEquals(20.0, text["title"])
+        @Suppress("UNCHECKED_CAST")
+        val safe = root["safeMarginPercent"] as Map<String, Any?>
+        assertEquals(14.0, safe["roundHorizontal"])
+        @Suppress("UNCHECKED_CAST")
+        val gradients = root["primaryGradient"] as Map<String, Any?>
+        assertNull(gradients["light"])
+        @Suppress("UNCHECKED_CAST")
+        val darkGradient = gradients["dark"] as Map<String, Any?>
+        assertEquals(120.0, darkGradient["angleDegreesCss"])
     }
 
     private fun channel(value: Int, shift: Int) = value ushr shift and 255
@@ -77,5 +130,99 @@ class MiniTokensTest {
         val aa = luminance(a)
         val bb = luminance(b)
         return (maxOf(aa, bb) + .05) / (minOf(aa, bb) + .05)
+    }
+
+    private class StrictJsonParser(private val text: String) {
+        private var pos = 0
+
+        fun parse(): Any? {
+            skipWhitespace()
+            val value = parseValue()
+            skipWhitespace()
+            require(pos == text.length) { "Unexpected trailing content at index $pos" }
+            return value
+        }
+
+        private fun parseValue(): Any? {
+            skipWhitespace()
+            require(pos < text.length) { "Unexpected end of JSON" }
+            return when (text[pos]) {
+                '{' -> parseObject()
+                '[' -> parseArray()
+                '"' -> parseString()
+                'n' -> { expect("null"); null }
+                't' -> { expect("true"); true }
+                'f' -> { expect("false"); false }
+                else -> parseNumber()
+            }
+        }
+
+        private fun parseObject(): Map<String, Any?> {
+            expect("{")
+            skipWhitespace()
+            val result = linkedMapOf<String, Any?>()
+            if (peek() == '}') { pos++; return result }
+            while (true) {
+                skipWhitespace()
+                val key = parseString()
+                skipWhitespace()
+                expect(":")
+                result[key] = parseValue()
+                skipWhitespace()
+                when (peek()) {
+                    ',' -> pos++
+                    '}' -> { pos++; return result }
+                    else -> throw IllegalArgumentException("Expected ',' or '}' at index $pos")
+                }
+            }
+        }
+
+        private fun parseArray(): List<Any?> {
+            expect("[")
+            skipWhitespace()
+            val result = mutableListOf<Any?>()
+            if (peek() == ']') { pos++; return result }
+            while (true) {
+                result.add(parseValue())
+                skipWhitespace()
+                when (peek()) {
+                    ',' -> pos++
+                    ']' -> { pos++; return result }
+                    else -> throw IllegalArgumentException("Expected ',' or ']' at index $pos")
+                }
+            }
+        }
+
+        private fun parseString(): String {
+            expect("\"")
+            val sb = StringBuilder()
+            while (pos < text.length) {
+                val ch = text[pos++]
+                if (ch == '"') return sb.toString()
+                if (ch == '\\') {
+                    require(pos < text.length) { "Incomplete escape" }
+                    sb.append(text[pos++])
+                } else sb.append(ch)
+            }
+            throw IllegalArgumentException("Unterminated string")
+        }
+
+        private fun parseNumber(): Double {
+            val start = pos
+            if (peek() == '-') pos++
+            while (pos < text.length && text[pos] in "0123456789.eE+-") pos++
+            require(pos > start) { "Expected number at index $pos" }
+            return text.substring(start, pos).toDouble()
+        }
+
+        private fun expect(token: String) {
+            require(text.startsWith(token, pos)) { "Expected '$token' at index $pos" }
+            pos += token.length
+        }
+
+        private fun peek(): Char = if (pos < text.length) text[pos] else '\u0000'
+        private fun skipWhitespace() {
+            while (pos < text.length && text[pos].isWhitespace()) pos++
+        }
     }
 }

@@ -5,7 +5,7 @@
 | 目标 | 应验证的内容 |
 | --- | --- |
 | JVM | 对比度、渐变各色标和按压、布局断点、JSON 模式、表冠轴优先级与小数累积 |
-| Maven 消费者 | 独立平台主题、`targetSdk 30`、JVM 8，及 Material3 主题、`targetSdk 35`、JVM 17；均只使用发布坐标构建和打包 |
+| Maven 消费者 | 独立平台主题、`targetSdk 30`、JVM 8，及 Material3 + RecyclerView 主题、`targetSdk 35`、JVM 17；均只使用发布坐标构建 Debug 与 R8 Release |
 | Android API 23 | 原生组件可创建、绑定和交互；旧版 API 防护 |
 | Android API 30 和 35 | 主题、手表窄屏、配置变更、控件语义、确认/取消与截图；35 重点检查边到边 |
 | OWW211 | 实际屏幕参数、实体表冠慢/快/反向和跨页重绑、无新增崩溃，以及帧时间和内存预算 |
@@ -13,6 +13,7 @@
 通过 Android instrumentation 或等价人工验证检查 200dp 圆角矩形和圆屏、深/浅主题、中英文、字体 1.0/1.3/2.0。检查标题、原生开关/单选/滑块和长文件名的无障碍语义；检查操作入口都能滚动到达。仿真只验证对应软件路径，不能替代实体表冠或设备性能结论。
 
 ```bash
+python3 -m unittest discover -s tools/tests -v
 ./gradlew :miniui-view:assembleDebugAndroidTest :sample:assembleDebugAndroidTest
 ./gradlew :miniui-view:connectedDebugAndroidTest :sample:connectedDebugAndroidTest
 ```
@@ -28,9 +29,9 @@
 
 ```bash
 adb -s YOUR_SERIAL install -r sample/build/outputs/apk/release/sample-release.apk
-python tools/benchmark-watch.py --serial YOUR_SERIAL --hz 60
+python3 tools/benchmark-watch.py --serial YOUR_SERIAL --hz 60 --swipes 8 --check-budgets
 ```
 
-替换为实际设备和刷新率。脚本默认将原始 `framestats`、`meminfo` 和汇总 JSON 写入 `build/benchmark/`。
+替换为实际设备和刷新率。可用 `--light` 测量浅色主题，`--swipes` 增加每轮有效帧数以降低单帧波动，`--check-budgets` 在超预算时返回非零退出码。脚本默认将原始 `framestats`、`meminfo` 和汇总 JSON 写入 `build/benchmark/`。
 
 构建结果及实际完成的设备验收见[验收记录](verification-results.md)。未测项目不推断运行质量。

@@ -27,6 +27,18 @@ class ViewMathTest {
         assertEquals(106.60f, (line.x1 - line.x0) / 0.8660254f, 0.01f)
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun gradientLineRejectsNanAngle() { gradientLine(100f, 40f, Float.NaN) }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun gradientLineRejectsInfiniteAngle() { gradientLine(100f, 40f, Float.NEGATIVE_INFINITY) }
+
+    @Test fun withAlphaClampsBoundsAndPreservesRgb() {
+        assertEquals(0x00123456, withAlpha(0xFF123456.toInt(), -5))
+        assertEquals(0xFF123456.toInt(), withAlpha(0x11123456, 300))
+        assertEquals(0x6164717E, withAlpha(0xFF64717E.toInt(), 0x61))
+    }
+
     @Test fun roundGuttersAt200Dp() {
         assertEquals(28, percent(200, 14))
         assertEquals(32, percent(200, 16))
