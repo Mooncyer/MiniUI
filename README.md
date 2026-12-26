@@ -1,6 +1,6 @@
 # MiniUI
 
-MiniUI 是为 Android 手表设计的 Kotlin 原生 View 组件库，适合在小屏上构建相册、笔记和设置。默认使用黑底与冰蓝强调色，提供浅色主题。兼容 Android 6.0（API 23）及以上，不要求接入 Compose、Material 或 RecyclerView。
+MiniUI 是为 Android 手表设计的 Kotlin 原生 View 组件库，适合在小屏上构建相册、笔记和设置。默认使用黑底与冰蓝强调色，提供浅色主题。兼容 Android 6.0（API 23）及以上，不要求接入 Compose、Material 或 RecyclerView。开发或 AI 辅助改动前，请先阅读[核心设计目标与初心](essential_design.md)。
 
 | 深色相册 | 深色笔记 | 浅色设置 |
 | --- | --- | --- |
