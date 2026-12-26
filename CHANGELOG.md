@@ -21,6 +21,7 @@
 - `tools/benchmark-watch.py` 移除对设备端小数 `sleep` 的依赖，新增 `--swipes`、`--light`、`--check-budgets`，修复 `device.txt` 换行并增加预热。
 - `consumer-check` 覆盖全部公开控件、增加 R8 `release` 构建验证，并在 `material` 宿主提供真实的 `RecyclerView` + `MiniMediaCard` 复用示例。
 - 扩充 JVM、Android instrumentation 与 Python 工具单元测试；新增 GitHub Actions CI、`.editorconfig`、`CONTRIBUTING.md`、`README_EN.md` 与 Issue 模板。
+- 新增中文《核心设计目标与初心》，统一手表优先、性能可测、深色优先和跨渲染器 Token 设计原则。
 
 ### 真机复测与手表界面改进
 
