@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
 class MiniPage internal constructor(context: Context, tokens: MiniTokens) : LinearLayout(context) {
     private val dimensions = tokens.dimensions
     private val system = Rect()
-    private val horizontal = context.dp(dimensions.pageMargin)
+    private val horizontal = if (resources.configuration.isScreenRound) context.dp(dimensions.pageMargin) else 0
     private val vertical = context.dp(dimensions.spaceXs)
     private var measuring = false
 
@@ -138,7 +138,7 @@ internal fun computeSafePadding(
     system: Rect,
 ): SafePadding {
     val shortSide = minOf(width, height)
-    val x = if (round) maxOf(baseHorizontal, percent(shortSide, dimensions.roundHorizontalPercent)) else baseHorizontal
+    val x = if (round) maxOf(baseHorizontal, percent(shortSide, dimensions.roundHorizontalPercent)) else 0
     val y = if (round) maxOf(baseVertical, percent(shortSide, dimensions.roundVerticalPercent)) else baseVertical
     return SafePadding(
         left = maxOf(system.left, x),

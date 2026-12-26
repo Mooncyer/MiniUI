@@ -232,7 +232,7 @@ class MiniRadioGroup internal constructor(
                 buttonTintList = checkColors(tokens, c.accent, c.outline)
                 backgroundTintList = null
                 background = interactionBackground(context, tokens)
-                setPaddingRelative(context.dp(d.spaceSm), context.dp(d.spaceSm), context.dp(d.spaceMd), context.dp(d.spaceSm))
+                setPaddingRelative(context.dp(d.spaceSm + d.spaceMd), context.dp(d.spaceSm), context.dp(d.spaceMd), context.dp(d.spaceSm))
                 compoundDrawablePadding = context.dp(d.spaceSm)
             }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
                 if (index > 0) topMargin = context.dp(d.spaceXs)

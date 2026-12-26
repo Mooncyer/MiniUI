@@ -22,6 +22,7 @@ import android.widget.LinearLayout.LayoutParams
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
+import kotlin.math.roundToInt
 
 enum class MiniButtonStyle { PRIMARY, SECONDARY, DANGER }
 enum class MiniStatus { EMPTY, LOADING, ERROR }
@@ -101,9 +102,9 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
     }
 
     fun iconButton(icon: Drawable, description: CharSequence, onClick: () -> Unit): ImageButton =
-        MiniIconButton(context, context.dp(d.touchMin)).apply {
+        MiniIconButton(context, (context.dp(d.touchMin) * 0.65f).roundToInt()).apply {
             disableForceDark()
-            val size = context.dp(d.touchMin)
+            val size = (context.dp(d.touchMin) * 0.65f).roundToInt()
             val padding = (size - context.dp(24)).coerceAtLeast(0) / 2
             setPadding(padding, padding, padding, padding)
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -112,7 +113,7 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
             setImageDrawable(icon)
             imageTintList = stateColor(c.onSurface, c.muted)
             backgroundTintList = null
-            background = interactionBackground(context, tokens, radiusDp = d.touchMin / 2)
+            background = interactionBackground(context, tokens, radiusDp = (d.touchMin * 0.65f / 2f).roundToInt())
             stateListAnimator = null
             elevation = 0f
             isFocusable = true

@@ -16,6 +16,7 @@ import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.Locale
+import kotlin.math.roundToInt
 import mini.ui.MiniRadioGroup
 import mini.ui.MiniSeekRow
 import mini.ui.MiniTokens
@@ -41,6 +42,19 @@ class SampleActivityTest {
                     assertEquals(if (light) mask else 0,
                         checkNotNull(window.insetsController).systemBarsAppearance and mask)
                 }
+            }
+        }
+    }
+
+    @Test fun headerIconButtonsUseTheirReducedVisibleAndClickableBounds() = withFixtureSettings {
+        val expected = (MiniTokens.Dark.dimensions.touchMin * 0.65f *
+            instrumentation.targetContext.resources.displayMetrics.density).roundToInt()
+        for ((page, label) in listOf("gallery" to R.string.settings, "settings" to R.string.back)) {
+            withActivity(page = page) {
+                val button = descendants().single { it.contentDescription == getString(label) }
+                assertEquals(expected, button.width)
+                assertEquals(expected, button.height)
+                assertTrue(button.isClickable)
             }
         }
     }

@@ -31,6 +31,7 @@ import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -78,18 +79,20 @@ class MiniUiInstrumentedTest {
         }
         val side = context.dp(200)
         size(page, side, context.dp(250))
-        assertEquals(context.dp(12), page.paddingLeft)
+        assertEquals(0, page.paddingLeft)
         assertEquals(context.dp(4), page.paddingTop)
         if (Build.VERSION.SDK_INT >= 30) {
+            val insetLeft = context.dp(24)
             val insetTop = context.dp(32)
             val insets = WindowInsets.Builder()
-                .setInsets(WindowInsets.Type.systemBars(), Insets.of(0, insetTop, 0, 0))
+                .setInsets(WindowInsets.Type.systemBars(), Insets.of(insetLeft, insetTop, 0, 0))
                 .setVisible(WindowInsets.Type.systemBars(), true)
                 .build()
             val remaining = page.dispatchApplyWindowInsets(insets)
             assertTrue(delegated)
             assertEquals(Insets.NONE, remaining.getInsets(WindowInsets.Type.systemBars()))
             size(page, side, context.dp(250))
+            assertEquals(insetLeft, page.paddingLeft)
             assertEquals(insetTop, page.paddingTop)
         }
     }
@@ -106,7 +109,12 @@ class MiniUiInstrumentedTest {
         val largeRow = largeUi.row(title, subtitle) {}
         val normalRow = normalUi.row(title, subtitle) {}
         val icon = largeUi.iconButton(ColorDrawable(Color.WHITE), "Settings") {}
-        listOf(largeRow, normalRow, icon, largeUi.button("Confirm long action") {},
+        val iconSize = (large.dp(largeUi.tokens.dimensions.touchMin) * 0.65f).roundToInt()
+        size(icon, iconSize, iconSize)
+        assertEquals(iconSize, icon.measuredWidth)
+        assertEquals(iconSize, icon.measuredHeight)
+        assertEquals((iconSize - large.dp(24)) / 2, icon.paddingLeft)
+        listOf(largeRow, normalRow, largeUi.button("Confirm long action") {},
             largeUi.switchRow("Show details", true) {}, largeUi.mediaCard()).forEach {
             size(it, width)
             assertTrue(it.measuredHeight >= min)
@@ -129,6 +137,8 @@ class MiniUiInstrumentedTest {
 
         val selected = mutableListOf<Int>()
         val radios = ui.radioGroup(listOf("Dark", "Light"), 0, selected::add)
+        val dark = radios.getChildAt(0) as RadioButton
+        assertEquals(base.dp(MiniTokens.Dark.dimensions.spaceSm + MiniTokens.Dark.dimensions.spaceMd), dark.paddingStart)
         radios.selectedIndex = 1
         assertTrue(selected.isEmpty())
         (radios.getChildAt(0) as RadioButton).performClick()

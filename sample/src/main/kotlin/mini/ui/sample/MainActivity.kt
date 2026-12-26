@@ -160,7 +160,7 @@ class MainActivity : Activity() {
         val shortSideDp = minOf(configuration.screenWidthDp, configuration.screenHeightDp)
         val gutterDp = if (configuration.isScreenRound) {
             maxOf(d.pageMargin, (shortSideDp * (d.roundHorizontalPercent / 100f)).roundToInt())
-        } else d.pageMargin
+        } else 0
         return (configuration.screenWidthDp - gutterDp * 2).coerceAtLeast(0).toFloat()
     }
 
@@ -235,8 +235,8 @@ class MainActivity : Activity() {
             if (isGallery) R.string.directory else R.string.gallery, R.id.sample_peer_link) {
             navigate(if (isGallery) Page.DIRECTORY else Page.GALLERY)
         }
-        links.addView(peer, squareTouchTarget())
-        links.addView(settings, squareTouchTarget())
+        links.addView(peer)
+        links.addView(settings)
         val peerBelow = ui.button(getString(if (isGallery) R.string.directory else R.string.gallery), MiniButtonStyle.SECONDARY) {
             navigate(if (isGallery) Page.DIRECTORY else Page.GALLERY)
         }.apply { visibility = View.GONE }
@@ -396,10 +396,10 @@ class MainActivity : Activity() {
         val next = icon(ui, R.drawable.ic_forward, R.string.next_album) { moveAlbum(1) }
         previous.isEnabled = activeIndex > 0
         next.isEnabled = activeIndex < fixtures.lastIndex
-        controls.addView(previous, squareTouchTarget())
+        controls.addView(previous)
         controls.addView(text(getString(R.string.album_counter, activeIndex + 1, fixtures.size), tokens.dimensions.captionSp,
             color = tokens.colors.muted).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, -2, 1f))
-        controls.addView(next, squareTouchTarget())
+        controls.addView(next)
         append(body, controls)
     }
 
@@ -417,11 +417,6 @@ class MainActivity : Activity() {
 
     private fun icon(ui: MiniUi, drawable: Int, label: Int, viewId: Int = View.NO_ID, action: () -> Unit) =
         ui.iconButton(requireNotNull(getDrawable(drawable)), getString(label), action).apply { id = viewId }
-
-    private fun squareTouchTarget(): LinearLayout.LayoutParams {
-        val size = dp(tokens.dimensions.touchMin)
-        return LinearLayout.LayoutParams(size, size)
-    }
 
     private fun fullWidth() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
