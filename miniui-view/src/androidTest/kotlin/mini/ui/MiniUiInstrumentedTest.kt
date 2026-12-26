@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Insets
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.GradientDrawable
@@ -142,6 +143,16 @@ class MiniUiInstrumentedTest {
         assertEquals(base.dp(MiniTokens.Dark.dimensions.spaceSm), dark.paddingStart)
         val insetIndicator = dark.buttonDrawable as InsetDrawable
         assertEquals(base.dp(MiniTokens.Dark.dimensions.spaceMd), insetIndicator.intrinsicWidth - checkNotNull(insetIndicator.drawable).intrinsicWidth)
+        size(dark, base.dp(160), base.dp(48))
+        val bitmap = Bitmap.createBitmap(dark.width, dark.height, Bitmap.Config.ARGB_8888)
+        dark.draw(Canvas(bitmap))
+        bitmap.recycle()
+        val indicatorBounds = Rect(checkNotNull(dark.buttonDrawable).bounds)
+        assertTrue(!indicatorBounds.isEmpty)
+        dark.drawableHotspotChanged(0f, 0f)
+        val hotspotBounds = Rect()
+        checkNotNull(dark.buttonDrawable).getHotspotBounds(hotspotBounds)
+        assertEquals(indicatorBounds, hotspotBounds)
         radios.selectedIndex = 1
         assertTrue(selected.isEmpty())
         (radios.getChildAt(0) as RadioButton).performClick()

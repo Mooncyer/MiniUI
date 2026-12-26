@@ -223,7 +223,15 @@ class MiniRadioGroup internal constructor(
         val c = tokens.colors
         orientation = VERTICAL
         options.forEachIndexed { index, label ->
-            addView(RadioButton(context).apply {
+            addView(object : RadioButton(context) {
+                override fun drawableHotspotChanged(x: Float, y: Float) {
+                    super.drawableHotspotChanged(x, y)
+                    val indicator = buttonDrawable ?: return
+                    val bounds = indicator.bounds
+                    indicator.setHotspotBounds(bounds.left, bounds.top, bounds.right, bounds.bottom)
+                    indicator.setHotspot((bounds.left + bounds.right) / 2f, (bounds.top + bounds.bottom) / 2f)
+                }
+            }.apply {
                 id = View.generateViewId()
                 text = label
                 miniText(d.bodySp, c.onSurface)
