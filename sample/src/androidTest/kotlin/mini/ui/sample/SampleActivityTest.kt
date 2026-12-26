@@ -47,7 +47,7 @@ class SampleActivityTest {
     }
 
     @Test fun headerIconButtonsUseTheirReducedVisibleAndClickableBounds() = withFixtureSettings {
-        val expected = (MiniTokens.Dark.dimensions.touchMin * 0.65f *
+        val expected = (MiniTokens.Dark.dimensions.touchMin * 0.75f *
             instrumentation.targetContext.resources.displayMetrics.density).roundToInt()
         for ((page, label) in listOf("gallery" to R.string.settings, "settings" to R.string.back)) {
             withActivity(page = page) {

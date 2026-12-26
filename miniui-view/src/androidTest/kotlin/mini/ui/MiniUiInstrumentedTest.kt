@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Insets
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
@@ -109,7 +110,7 @@ class MiniUiInstrumentedTest {
         val largeRow = largeUi.row(title, subtitle) {}
         val normalRow = normalUi.row(title, subtitle) {}
         val icon = largeUi.iconButton(ColorDrawable(Color.WHITE), "Settings") {}
-        val iconSize = (large.dp(largeUi.tokens.dimensions.touchMin) * 0.65f).roundToInt()
+        val iconSize = (large.dp(largeUi.tokens.dimensions.touchMin) * 0.75f).roundToInt()
         size(icon, iconSize, iconSize)
         assertEquals(iconSize, icon.measuredWidth)
         assertEquals(iconSize, icon.measuredHeight)
@@ -138,7 +139,9 @@ class MiniUiInstrumentedTest {
         val selected = mutableListOf<Int>()
         val radios = ui.radioGroup(listOf("Dark", "Light"), 0, selected::add)
         val dark = radios.getChildAt(0) as RadioButton
-        assertEquals(base.dp(MiniTokens.Dark.dimensions.spaceSm + MiniTokens.Dark.dimensions.spaceMd), dark.paddingStart)
+        assertEquals(base.dp(MiniTokens.Dark.dimensions.spaceSm), dark.paddingStart)
+        val insetIndicator = dark.buttonDrawable as InsetDrawable
+        assertEquals(base.dp(MiniTokens.Dark.dimensions.spaceMd), insetIndicator.intrinsicWidth - checkNotNull(insetIndicator.drawable).intrinsicWidth)
         radios.selectedIndex = 1
         assertTrue(selected.isEmpty())
         (radios.getChildAt(0) as RadioButton).performClick()

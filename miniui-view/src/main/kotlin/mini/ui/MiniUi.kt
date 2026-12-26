@@ -102,9 +102,9 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
     }
 
     fun iconButton(icon: Drawable, description: CharSequence, onClick: () -> Unit): ImageButton =
-        MiniIconButton(context, (context.dp(d.touchMin) * 0.65f).roundToInt()).apply {
+        MiniIconButton(context, (context.dp(d.touchMin) * 0.75f).roundToInt()).apply {
             disableForceDark()
-            val size = (context.dp(d.touchMin) * 0.65f).roundToInt()
+            val size = (context.dp(d.touchMin) * 0.75f).roundToInt()
             val padding = (size - context.dp(24)).coerceAtLeast(0) / 2
             setPadding(padding, padding, padding, padding)
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -113,7 +113,7 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
             setImageDrawable(icon)
             imageTintList = stateColor(c.onSurface, c.muted)
             backgroundTintList = null
-            background = interactionBackground(context, tokens, radiusDp = (d.touchMin * 0.65f / 2f).roundToInt())
+            background = interactionBackground(context, tokens, radiusDp = (d.touchMin * 0.75f / 2f).roundToInt())
             stateListAnimator = null
             elevation = 0f
             isFocusable = true

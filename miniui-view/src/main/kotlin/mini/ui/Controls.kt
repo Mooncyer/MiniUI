@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.InsetDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.TextUtils
@@ -229,10 +230,11 @@ class MiniRadioGroup internal constructor(
                 setTextColor(stateColor(c.onSurface, c.muted))
                 minimumWidth = context.dp(d.touchMin)
                 minimumHeight = context.dp(d.touchMin)
+                buttonDrawable = InsetDrawable(checkNotNull(buttonDrawable), context.dp(d.spaceMd), 0, 0, 0)
                 buttonTintList = checkColors(tokens, c.accent, c.outline)
                 backgroundTintList = null
                 background = interactionBackground(context, tokens)
-                setPaddingRelative(context.dp(d.spaceSm + d.spaceMd), context.dp(d.spaceSm), context.dp(d.spaceMd), context.dp(d.spaceSm))
+                setPaddingRelative(context.dp(d.spaceSm), context.dp(d.spaceSm), context.dp(d.spaceMd), context.dp(d.spaceSm))
                 compoundDrawablePadding = context.dp(d.spaceSm)
             }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
                 if (index > 0) topMargin = context.dp(d.spaceXs)
