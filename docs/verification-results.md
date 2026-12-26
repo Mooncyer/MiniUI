@@ -29,4 +29,4 @@
 
 ## 产物体积
 
-原始测量所用的演示 APK 约 75 KiB；同批 AAR 约 52 KiB，Token JAR 约 18 KiB。当前发行附件见 [GitHub 发行版](https://github.com/Mooncyer/MiniUI/releases/tag/v0.1.0)。这些是压缩产物的绝对大小，未构建不依赖 MiniUI 的独立配对 APK，因此没有引入库前后的 APK 体积差值。
+原始测量所用的演示 APK 约 75 KiB；同批 AAR 约 52 KiB，Token JAR 约 18 KiB。0.1.0 发行附件见 [GitHub 发行版](https://github.com/Mooncyer/MiniUI/releases/tag/v0.1.0)。这些是压缩产物的绝对大小，未构建不依赖 MiniUI 的独立配对 APK，因此没有引入库前后的 APK 体积差值。

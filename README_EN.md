@@ -13,7 +13,7 @@ MiniUI is a native Android View component library written in Kotlin for smartwat
 Download the Maven archive from [GitHub Releases](https://github.com/Mooncyer/MiniUI/releases/latest), register the extracted `maven/` directory in your `settings.gradle`, and add:
 
 ```groovy
-dependencies { implementation 'mini.ui:miniui-view:0.1.0' }
+dependencies { implementation 'mini.ui:miniui-view:0.1.1' }
 ```
 
 Always depend on the Maven coordinate rather than copying a standalone AAR so that `miniui-tokens` is resolved automatically. Detailed design guidance, `RecyclerView` reuse patterns, and OPPO Watch crown integration are documented in [`docs/design-and-integration.md`](docs/design-and-integration.md) (Chinese).
