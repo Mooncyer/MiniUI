@@ -166,7 +166,7 @@ class MainActivity : Activity() {
 
     private fun render() {
         crown.target = null
-        setSystemBars()
+        configureSystemBars()
         val ui = MiniUi(this, tokens)
         val root = ui.page().apply {
             id = when (screen) {
@@ -199,6 +199,7 @@ class MainActivity : Activity() {
         }
         currentScroll = scroll
         setContentView(root)
+        updateSystemBarAppearance()
         syncBackCallback()
         syncCrown()
         val previousY = positions[screen.ordinal]
@@ -464,11 +465,9 @@ class MainActivity : Activity() {
     }
 
     @Suppress("DEPRECATION")
-    private fun setSystemBars() {
+    private fun configureSystemBars() {
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
-            val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
         } else {
             var flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
             if (light) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
@@ -483,6 +482,14 @@ class MainActivity : Activity() {
             window.isStatusBarContrastEnforced = false
             window.isNavigationBarContrastEnforced = false
         }
+    }
+
+    private fun updateSystemBarAppearance() {
+        if (Build.VERSION.SDK_INT < 30) return
+        // Some Android 11 builds require setContentView to initialize decor before this getter.
+        val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        window.insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
     }
 
     private companion object {

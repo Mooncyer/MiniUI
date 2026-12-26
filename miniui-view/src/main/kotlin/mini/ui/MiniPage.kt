@@ -63,24 +63,38 @@ class MiniPage internal constructor(context: Context, tokens: MiniTokens) : Line
         val bottom: Int
         val remaining: WindowInsets
         if (Build.VERSION.SDK_INT >= 30) {
-            val types = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+            val cutout = WindowInsets.Type.displayCutout()
+            val types = WindowInsets.Type.systemBars() or cutout
             val safe = insets.getInsets(types)
             left = safe.left
             top = safe.top
             right = safe.right
             bottom = safe.bottom
-            val ignoring = insets.getInsetsIgnoringVisibility(types)
-            val remainingIgnoring = android.graphics.Insets.of(
-                (ignoring.left - left).coerceAtLeast(0),
-                (ignoring.top - top).coerceAtLeast(0),
-                (ignoring.right - right).coerceAtLeast(0),
-                (ignoring.bottom - bottom).coerceAtLeast(0),
-            )
-            remaining = WindowInsets.Builder(insets)
+            val builder = WindowInsets.Builder(insets)
                 .setInsets(types, android.graphics.Insets.NONE)
-                .setInsetsIgnoringVisibility(types, remainingIgnoring)
+                .setInsetsIgnoringVisibility(cutout, android.graphics.Insets.NONE)
                 .setDisplayCutout(null)
-                .build()
+            // Query each bar type independently: combined insets are per-edge maxima.
+            // Subtracting the union can attribute a hidden navigation inset to status bars.
+            val bars = intArrayOf(
+                WindowInsets.Type.statusBars(),
+                WindowInsets.Type.navigationBars(),
+                WindowInsets.Type.captionBar(),
+            )
+            bars.forEach { type ->
+                val current = insets.getInsets(type)
+                val ignoring = insets.getInsetsIgnoringVisibility(type)
+                builder.setInsetsIgnoringVisibility(
+                    type,
+                    android.graphics.Insets.of(
+                        (ignoring.left - current.left).coerceAtLeast(0),
+                        (ignoring.top - current.top).coerceAtLeast(0),
+                        (ignoring.right - current.right).coerceAtLeast(0),
+                        (ignoring.bottom - current.bottom).coerceAtLeast(0),
+                    ),
+                )
+            }
+            remaining = builder.build()
         } else {
             val safeCutout = if (Build.VERSION.SDK_INT >= 28) insets.displayCutout?.let {
                 Rect(it.safeInsetLeft, it.safeInsetTop, it.safeInsetRight, it.safeInsetBottom)

@@ -263,9 +263,10 @@ class MiniUiInstrumentedTest {
         }
         val oppo = CrownDispatcher(CrownMode.OPPO, pixelsPerUnit = 4f).apply { target = scroll }
         assertFalse(oppo.dispatch(motionEvent(MotionEvent.ACTION_HOVER_MOVE, InputDevice.SOURCE_MOUSE)))
-        assertTrue(oppo.dispatch(motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE, vscroll = -0.0625f)))
+        // Two -0.375px deltas cross the rounding threshold without a half-pixel tie.
+        assertTrue(oppo.dispatch(motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE, vscroll = -0.09375f)))
         assertEquals(0, scroll.scrolledY)
-        assertTrue(oppo.dispatch(motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE, hscroll = -0.0625f)))
+        assertTrue(oppo.dispatch(motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE, hscroll = -0.09375f)))
         assertEquals(1, scroll.scrolledY)
         assertFalse(oppo.dispatch(motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE)))
         oppo.target = null

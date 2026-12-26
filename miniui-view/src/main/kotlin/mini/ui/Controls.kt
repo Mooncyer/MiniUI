@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Bundle
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
@@ -137,6 +138,20 @@ class MiniSeekRow internal constructor(
             val padding = context.dp(d.spaceSm)
             setPaddingRelative(padding, padding, padding, padding)
             accessibilityDelegate = object : View.AccessibilityDelegate() {
+                override fun performAccessibilityAction(host: View, action: Int, arguments: Bundle?): Boolean {
+                    if (Build.VERSION.SDK_INT >= 24 &&
+                        action == AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id &&
+                        arguments?.containsKey(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE) == true &&
+                        range.first != 0
+                    ) {
+                        // RangeInfo uses public values; the native SeekBar uses zero-based progress.
+                        val key = AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE
+                        val translated = Bundle(arguments).apply { putFloat(key, arguments.getFloat(key) - range.first) }
+                        return super.performAccessibilityAction(host, action, translated)
+                    }
+                    return super.performAccessibilityAction(host, action, arguments)
+                }
+
                 override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                     super.onInitializeAccessibilityNodeInfo(host, info)
                     info.rangeInfo = AccessibilityNodeInfo.RangeInfo.obtain(

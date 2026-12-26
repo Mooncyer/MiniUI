@@ -4,11 +4,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsetsController
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -28,6 +30,20 @@ import org.junit.runner.RunWith
 class SampleActivityTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val preferences = instrumentation.targetContext.getSharedPreferences("sample_ui", Context.MODE_PRIVATE)
+
+    @Test fun coldStartAppliesSystemBarAppearanceForBothThemes() = withFixtureSettings {
+        for (light in listOf(false, true)) {
+            withActivity(light = light) {
+                assertNotNull(findViewById<View>(R.id.sample_gallery))
+                if (Build.VERSION.SDK_INT >= 30) {
+                    val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                        WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                    assertEquals(if (light) mask else 0,
+                        checkNotNull(window.insetsController).systemBarsAppearance and mask)
+                }
+            }
+        }
+    }
 
     @Test fun galleryOpensOriginalArtworkAndCrownScrollsCurrentViewport() = withFixtureSettings {
         withActivity {
@@ -156,11 +172,11 @@ class SampleActivityTest {
         }
     }
 
-    private fun withActivity(page: String = "gallery", baseline: Boolean = false, after: MainActivity.() -> Unit = {},
+    private fun withActivity(page: String = "gallery", baseline: Boolean = false, light: Boolean = false, after: MainActivity.() -> Unit = {},
         block: MainActivity.() -> Unit) {
         val intent = Intent(Intent.ACTION_MAIN).setClass(instrumentation.targetContext, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            .putExtra("page", page).putExtra("baseline", baseline).putExtra("light", false).putExtra("gradient", false)
+            .putExtra("page", page).putExtra("baseline", baseline).putExtra("light", light).putExtra("gradient", false)
         val activity = instrumentation.startActivitySync(intent) as MainActivity
         try {
             instrumentation.waitForIdleSync()
