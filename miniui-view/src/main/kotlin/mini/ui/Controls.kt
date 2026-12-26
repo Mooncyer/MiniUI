@@ -6,12 +6,15 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.InsetDrawable
 import android.os.Build
+import android.os.Bundle
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewOutlineProvider
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioButton
@@ -20,9 +23,14 @@ import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 
-private fun checkColors(tokens: MiniTokens, checked: Int, unchecked: Int): ColorStateList = ColorStateList(
+private fun checkColors(
+    tokens: MiniTokens,
+    checked: Int,
+    unchecked: Int,
+    disabled: Int = tokens.colors.outline,
+): ColorStateList = ColorStateList(
     arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf(android.R.attr.state_checked), intArrayOf()),
-    intArrayOf(tokens.colors.outline, checked, unchecked),
+    intArrayOf(disabled, checked, unchecked),
 )
 
 @SuppressLint("UseSwitchCompatOrMaterialCode") // 两种宿主都可使用平台原生控件。
@@ -34,6 +42,7 @@ class MiniSwitchRow internal constructor(
     onChange: (Boolean) -> Unit,
 ) : Switch(context) {
     private var handlingInput = false
+    private var notifying = false
 
     init {
         disableForceDark()
@@ -47,13 +56,19 @@ class MiniSwitchRow internal constructor(
         gravity = Gravity.CENTER_VERTICAL or Gravity.START
         showText = false
         switchPadding = context.dp(d.spaceSm)
-        thumbTintList = checkColors(tokens, c.accent, c.muted)
-        trackTintList = checkColors(tokens, c.outline, c.outline)
+        thumbTintList = checkColors(tokens, c.accent, c.muted, disabled = c.muted)
+        trackTintList = checkColors(tokens, c.outline, c.outline, disabled = c.outline)
         backgroundTintList = null
         background = interactionBackground(context, tokens)
         setPaddingRelative(context.dp(d.spaceMd), context.dp(d.spaceSm), context.dp(d.spaceMd), context.dp(d.spaceSm))
         isChecked = checked
-        setOnCheckedChangeListener { _, value -> if (handlingInput) onChange(value) }
+        setOnCheckedChangeListener { _, value ->
+            // 回调内同步回滚 isChecked 时不应重入触发 onChange。
+            if (handlingInput && !notifying) {
+                notifying = true
+                try { onChange(value) } finally { notifying = false }
+            }
+        }
     }
 
     override fun performClick(): Boolean = isEnabled && withInput { super.performClick() }
@@ -115,14 +130,39 @@ class MiniSeekRow internal constructor(
             progress = value.coerceIn(range) - range.first
             minimumHeight = context.dp(d.touchMin)
             minimumWidth = context.dp(d.touchMin)
-            thumbTintList = stateColor(c.accent, c.outline)
+            thumbTintList = stateColor(c.accent, c.muted)
             progressTintList = stateColor(c.accent, c.outline)
-            progressBackgroundTintList = ColorStateList.valueOf(c.outline)
+            progressBackgroundTintList = stateColor(c.outline, withAlpha(c.outline, 0x61))
             isEnabled = steps > 0
             backgroundTintList = null
             background = interactionBackground(context, tokens, radiusDp = d.radius)
             val padding = context.dp(d.spaceSm)
             setPaddingRelative(padding, padding, padding, padding)
+            accessibilityDelegate = object : View.AccessibilityDelegate() {
+                override fun performAccessibilityAction(host: View, action: Int, arguments: Bundle?): Boolean {
+                    if (Build.VERSION.SDK_INT >= 24 &&
+                        action == AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id &&
+                        arguments?.containsKey(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE) == true &&
+                        range.first != 0
+                    ) {
+                        // RangeInfo uses public values; the native SeekBar uses zero-based progress.
+                        val key = AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE
+                        val translated = Bundle(arguments).apply { putFloat(key, arguments.getFloat(key) - range.first) }
+                        return super.performAccessibilityAction(host, action, translated)
+                    }
+                    return super.performAccessibilityAction(host, action, arguments)
+                }
+
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.rangeInfo = AccessibilityNodeInfo.RangeInfo.obtain(
+                        AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_INT,
+                        range.first.toFloat(),
+                        range.last.toFloat(),
+                        this@MiniSeekRow.value.toFloat(),
+                    )
+                }
+            }
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
                     refreshLabel()
@@ -183,13 +223,22 @@ class MiniRadioGroup internal constructor(
         val c = tokens.colors
         orientation = VERTICAL
         options.forEachIndexed { index, label ->
-            addView(RadioButton(context).apply {
+            addView(object : RadioButton(context) {
+                override fun drawableHotspotChanged(x: Float, y: Float) {
+                    super.drawableHotspotChanged(x, y)
+                    val indicator = buttonDrawable ?: return
+                    val bounds = indicator.bounds
+                    indicator.setHotspotBounds(bounds.left, bounds.top, bounds.right, bounds.bottom)
+                    indicator.setHotspot((bounds.left + bounds.right) / 2f, (bounds.top + bounds.bottom) / 2f)
+                }
+            }.apply {
                 id = View.generateViewId()
                 text = label
                 miniText(d.bodySp, c.onSurface)
                 setTextColor(stateColor(c.onSurface, c.muted))
                 minimumWidth = context.dp(d.touchMin)
                 minimumHeight = context.dp(d.touchMin)
+                buttonDrawable = InsetDrawable(checkNotNull(buttonDrawable), context.dp(d.spaceMd), 0, 0, 0)
                 buttonTintList = checkColors(tokens, c.accent, c.outline)
                 backgroundTintList = null
                 background = interactionBackground(context, tokens)
@@ -267,6 +316,11 @@ class MiniMediaCard internal constructor(context: Context, tokens: MiniTokens) :
         isClickable = onClick != null
         isFocusable = onClick != null
         jumpDrawablesToCurrentState()
+    }
+
+    override fun setEnabled(enabled: Boolean) {
+        super.setEnabled(enabled)
+        if (childCount >= 1) cover.alpha = if (enabled) 1f else 0.5f
     }
 
     private class CoverView(context: Context) : ImageView(context) {

@@ -12,14 +12,14 @@ import kotlin.math.roundToInt
 class MiniPage internal constructor(context: Context, tokens: MiniTokens) : LinearLayout(context) {
     private val dimensions = tokens.dimensions
     private val system = Rect()
-    private val horizontal = context.dp(dimensions.pageMargin)
+    private val horizontal = if (resources.configuration.isScreenRound) context.dp(dimensions.pageMargin) else 0
     private val vertical = context.dp(dimensions.spaceXs)
+    private var measuring = false
 
     init {
         orientation = VERTICAL
         setBackgroundColor(tokens.colors.background)
         setPadding(horizontal, vertical, horizontal, vertical)
-        setOnApplyWindowInsetsListener { _, insets -> applySafeInsets(insets) }
     }
 
     override fun onAttachedToWindow() {
@@ -27,20 +27,25 @@ class MiniPage internal constructor(context: Context, tokens: MiniTokens) : Line
         requestApplyInsets()
     }
 
+    override fun requestLayout() {
+        // 避免在 onMeasure 同步安全边距时向上传播二次 requestLayout。
+        if (!measuring) super.requestLayout()
+    }
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets = applySafeInsets(insets)
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val config = resources.configuration
-        val round = config.isScreenRound
         val width = availableSize(widthMeasureSpec, config.screenWidthDp)
         val height = availableSize(heightMeasureSpec, config.screenHeightDp)
-        val shortSide = minOf(width, height)
-        val x = if (round) maxOf(horizontal, percent(shortSide, dimensions.roundHorizontalPercent)) else horizontal
-        val y = if (round) maxOf(vertical, percent(shortSide, dimensions.roundVerticalPercent)) else vertical
-        val left = maxOf(system.left, x)
-        val top = maxOf(system.top, y)
-        val right = maxOf(system.right, x)
-        val bottom = maxOf(system.bottom, y)
-        if (paddingLeft != left || paddingTop != top || paddingRight != right || paddingBottom != bottom) {
-            setPadding(left, top, right, bottom)
+        val safe = computeSafePadding(width, height, config.isScreenRound, dimensions, horizontal, vertical, system)
+        if (paddingLeft != safe.left || paddingTop != safe.top || paddingRight != safe.right || paddingBottom != safe.bottom) {
+            measuring = true
+            try {
+                setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            } finally {
+                measuring = false
+            }
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
@@ -58,17 +63,38 @@ class MiniPage internal constructor(context: Context, tokens: MiniTokens) : Line
         val bottom: Int
         val remaining: WindowInsets
         if (Build.VERSION.SDK_INT >= 30) {
-            val types = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+            val cutout = WindowInsets.Type.displayCutout()
+            val types = WindowInsets.Type.systemBars() or cutout
             val safe = insets.getInsets(types)
             left = safe.left
             top = safe.top
             right = safe.right
             bottom = safe.bottom
-            remaining = WindowInsets.Builder(insets)
+            val builder = WindowInsets.Builder(insets)
                 .setInsets(types, android.graphics.Insets.NONE)
-                .setInsetsIgnoringVisibility(types, android.graphics.Insets.NONE)
+                .setInsetsIgnoringVisibility(cutout, android.graphics.Insets.NONE)
                 .setDisplayCutout(null)
-                .build()
+            // Query each bar type independently: combined insets are per-edge maxima.
+            // Subtracting the union can attribute a hidden navigation inset to status bars.
+            val bars = intArrayOf(
+                WindowInsets.Type.statusBars(),
+                WindowInsets.Type.navigationBars(),
+                WindowInsets.Type.captionBar(),
+            )
+            bars.forEach { type ->
+                val current = insets.getInsets(type)
+                val ignoring = insets.getInsetsIgnoringVisibility(type)
+                builder.setInsetsIgnoringVisibility(
+                    type,
+                    android.graphics.Insets.of(
+                        (ignoring.left - current.left).coerceAtLeast(0),
+                        (ignoring.top - current.top).coerceAtLeast(0),
+                        (ignoring.right - current.right).coerceAtLeast(0),
+                        (ignoring.bottom - current.bottom).coerceAtLeast(0),
+                    ),
+                )
+            }
+            remaining = builder.build()
         } else {
             val safeCutout = if (Build.VERSION.SDK_INT >= 28) insets.displayCutout?.let {
                 Rect(it.safeInsetLeft, it.safeInsetTop, it.safeInsetRight, it.safeInsetBottom)
@@ -98,6 +124,28 @@ class MiniPage internal constructor(context: Context, tokens: MiniTokens) : Line
         }
         return remaining
     }
+}
+
+internal data class SafePadding(val left: Int, val top: Int, val right: Int, val bottom: Int)
+
+internal fun computeSafePadding(
+    width: Int,
+    height: Int,
+    round: Boolean,
+    dimensions: MiniDimensions,
+    baseHorizontal: Int,
+    baseVertical: Int,
+    system: Rect,
+): SafePadding {
+    val shortSide = minOf(width, height)
+    val x = if (round) maxOf(baseHorizontal, percent(shortSide, dimensions.roundHorizontalPercent)) else 0
+    val y = if (round) maxOf(baseVertical, percent(shortSide, dimensions.roundVerticalPercent)) else baseVertical
+    return SafePadding(
+        left = maxOf(system.left, x),
+        top = maxOf(system.top, y),
+        right = maxOf(system.right, x),
+        bottom = maxOf(system.bottom, y),
+    )
 }
 
 internal fun percent(value: Int, percentage: Int): Int = (value * (percentage / 100f)).roundToInt()

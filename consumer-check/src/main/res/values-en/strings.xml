@@ -1,0 +1,15 @@
+<resources>
+    <string name="title">MiniUI Consumer</string>
+    <string name="dark">Dark theme</string>
+    <string name="light">Light theme</string>
+    <string name="toggle_option">Sample switch</string>
+    <string name="seek_option">Sample slider</string>
+    <string name="row_title">Sample row</string>
+    <string name="row_subtitle">Supports click and long-click</string>
+    <string name="media_title">Sample media card</string>
+    <string name="empty_status">No items</string>
+    <string name="confirm_action">Open confirmation</string>
+    <string name="confirm_message">Verifies dialog contrast and callbacks.</string>
+    <string name="confirm">Confirm</string>
+    <string name="cancel">Cancel</string>
+</resources>

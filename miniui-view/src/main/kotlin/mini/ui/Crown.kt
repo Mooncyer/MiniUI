@@ -1,29 +1,44 @@
 package mini.ui
 
+import android.content.Context
 import android.os.Build
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import java.lang.ref.WeakReference
 import kotlin.math.roundToInt
 
-enum class CrownMode { STANDARD, OPPO }
+enum class CrownMode {
+    /** 仅在 API 26+ 接收 `SOURCE_ROTARY_ENCODER` 的 `AXIS_SCROLL`；API 23–25 下始终返回 `false`。 */
+    STANDARD,
+    /** 兼容 OPPO Watch 固件上报路径，按 `AXIS_VSCROLL → AXIS_SCROLL → AXIS_HSCROLL` 取首个非零有限值并转为纵向滚动。 */
+    OPPO,
+}
 
-/** 按需启用的滚动分发器。宿主应在默认的通用运动事件分发之前调用。 */
+/**
+ * 按需启用的滚动分发器。宿主应在默认的通用运动事件分发之前调用。
+ *
+ * - [pixelsPerUnit] 单位为物理像素（px）；如需跨 DPI 一致的滚动手感，可使用 [fromDp]。
+ * - [target] 适用于 `ScrollView` / `RecyclerView` 等响应 `scrollBy(0, y)` 的视图，不适用于 `ListView`。
+ * - 内部以弱引用持有 [target]，但宿主在页面离开或弹窗遮挡时仍应主动置空以避免误滚。
+ */
 class CrownDispatcher(
     val mode: CrownMode = CrownMode.STANDARD,
     pixelsPerUnit: Float = 4f,
 ) {
     private val accumulator = CrownAccumulator(pixelsPerUnit)
+    private var targetRef: WeakReference<View>? = null
 
     var pixelsPerUnit: Float
         get() = accumulator.pixelsPerUnit
         set(value) { accumulator.pixelsPerUnit = value }
 
     /** 指向当前活动的滚动视图；宿主不再使用时应清空。 */
-    var target: View? = null
+    var target: View?
+        get() = targetRef?.get()
         set(value) {
-            if (field !== value) accumulator.reset()
-            field = value
+            if (targetRef?.get() !== value) accumulator.reset()
+            targetRef = value?.let(::WeakReference)
         }
 
     fun dispatch(event: MotionEvent): Boolean {
@@ -44,6 +59,12 @@ class CrownDispatcher(
         val pixels = accumulator.scrollPixels(delta)
         if (pixels != 0) view.scrollBy(0, pixels)
         return true
+    }
+
+    companion object {
+        /** 以 `dp` 为单位创建表冠分发器，按当前屏幕密度换算为物理像素灵敏度。 */
+        fun fromDp(mode: CrownMode = CrownMode.STANDARD, context: Context, dpPerUnit: Float = 2f): CrownDispatcher =
+            CrownDispatcher(mode, dpPerUnit * context.resources.displayMetrics.density)
     }
 }
 

@@ -22,6 +22,7 @@ import android.widget.LinearLayout.LayoutParams
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
+import kotlin.math.roundToInt
 
 enum class MiniButtonStyle { PRIMARY, SECONDARY, DANGER }
 enum class MiniStatus { EMPTY, LOADING, ERROR }
@@ -58,6 +59,14 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
         style: MiniButtonStyle = MiniButtonStyle.PRIMARY,
         useGradient: Boolean = false,
         onClick: () -> Unit,
+    ): Button = createButton(label, style, useGradient, outlineColor = null, onClick = onClick)
+
+    private fun createButton(
+        label: CharSequence,
+        style: MiniButtonStyle = MiniButtonStyle.PRIMARY,
+        useGradient: Boolean = false,
+        outlineColor: Int? = null,
+        onClick: () -> Unit,
     ): Button = Button(context).apply {
         disableForceDark()
         val primary = style == MiniButtonStyle.PRIMARY
@@ -80,15 +89,22 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
         stateListAnimator = null
         elevation = 0f
         backgroundTintList = null
-        background = interactionBackground(context, tokens, if (primary) c.accent else c.surface, primary = primary, gradient = gradient)
+        background = interactionBackground(
+            context,
+            tokens,
+            if (primary) c.accent else c.surface,
+            primary = primary,
+            gradient = gradient,
+            outlineColor = outlineColor,
+        )
         setPaddingRelative(context.dp(d.spaceMd), context.dp(d.spaceSm), context.dp(d.spaceMd), context.dp(d.spaceSm))
         setOnClickListener { onClick() }
     }
 
     fun iconButton(icon: Drawable, description: CharSequence, onClick: () -> Unit): ImageButton =
-        MiniIconButton(context, context.dp(d.touchMin)).apply {
+        MiniIconButton(context, (context.dp(d.touchMin) * 0.75f).roundToInt()).apply {
             disableForceDark()
-            val size = context.dp(d.touchMin)
+            val size = (context.dp(d.touchMin) * 0.75f).roundToInt()
             val padding = (size - context.dp(24)).coerceAtLeast(0) / 2
             setPadding(padding, padding, padding, padding)
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -97,7 +113,7 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
             setImageDrawable(icon)
             imageTintList = stateColor(c.onSurface, c.muted)
             backgroundTintList = null
-            background = interactionBackground(context, tokens, radiusDp = d.touchMin / 2)
+            background = interactionBackground(context, tokens, radiusDp = (d.touchMin * 0.75f / 2f).roundToInt())
             stateListAnimator = null
             elevation = 0f
             isFocusable = true
@@ -179,7 +195,11 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
             })
         }
 
-    /** 返回尚未显示的对话框；返回或取消均不会调用 [onConfirm]。 */
+    /**
+     * 返回尚未显示的对话框；返回或取消均不会调用 [onConfirm]。
+     *
+     * 调用方需提供 Activity（或带窗口令牌的界面）Context，不可传入 Application Context。
+     */
     fun confirm(
         title: CharSequence,
         message: CharSequence,
@@ -191,6 +211,8 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
         val dialog = Dialog(context)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val dp12 = context.dp(d.spaceMd)
+        val border = context.dp(1).coerceAtLeast(1)
+        var confirmed = false
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp12, dp12, dp12, dp12)
@@ -201,22 +223,42 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
                 topMargin = context.dp(d.spaceXs)
                 bottomMargin = context.dp(d.spaceMd)
             })
-            addView(button(confirmLabel, if (destructive) MiniButtonStyle.DANGER else MiniButtonStyle.PRIMARY) {
-                dialog.dismiss()
-                onConfirm()
-            }, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-            addView(button(cancelLabel, MiniButtonStyle.SECONDARY) { dialog.cancel() },
-                LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(d.spaceXs) })
+            addView(
+                createButton(
+                    confirmLabel,
+                    if (destructive) MiniButtonStyle.DANGER else MiniButtonStyle.PRIMARY,
+                    outlineColor = if (destructive) c.outline else null,
+                ) {
+                    if (confirmed) return@createButton
+                    confirmed = true
+                    dialog.dismiss()
+                    onConfirm()
+                },
+                LayoutParams(MATCH_PARENT, WRAP_CONTENT),
+            )
+            addView(
+                createButton(cancelLabel, MiniButtonStyle.SECONDARY, outlineColor = c.outline) {
+                    if (!confirmed) dialog.cancel()
+                },
+                LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(d.spaceXs) },
+            )
         }
         val scroll = ScrollView(context).apply {
             disableForceDark()
-            background = rounded(c.surface, context.dp(d.radius).toFloat())
+            background = rounded(c.background, context.dp(d.radius).toFloat(), border, c.outline)
             addView(content, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
+        val outer = DialogSafeContainer(context, d)
+        outer.disableForceDark()
+        outer.addView(scroll, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER))
         dialog.setTitle(title)
-        dialog.setContentView(scroll)
+        dialog.setContentView(outer)
         dialog.setCanceledOnTouchOutside(false)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setGravity(Gravity.CENTER)
+            setLayout(MATCH_PARENT, WRAP_CONTENT)
+        }
         return dialog
     }
 
@@ -225,6 +267,37 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
             this.text = text
             miniText(size, color, bold)
         }
+}
+
+private class DialogSafeContainer(context: Context, private val dimensions: MiniDimensions) : FrameLayout(context) {
+    private val baseHorizontal = context.dp(dimensions.pageMargin)
+    private val baseVertical = context.dp(dimensions.spaceXs)
+    private val emptyRect = android.graphics.Rect()
+    private var measuring = false
+
+    override fun requestLayout() {
+        if (!measuring) super.requestLayout()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val config = resources.configuration
+        val width = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) {
+            context.dp(config.screenWidthDp)
+        } else MeasureSpec.getSize(widthMeasureSpec)
+        val height = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) {
+            context.dp(config.screenHeightDp)
+        } else MeasureSpec.getSize(heightMeasureSpec)
+        val safe = computeSafePadding(width, height, config.isScreenRound, dimensions, baseHorizontal, baseVertical, emptyRect)
+        if (paddingLeft != safe.left || paddingTop != safe.top || paddingRight != safe.right || paddingBottom != safe.bottom) {
+            measuring = true
+            try {
+                setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            } finally {
+                measuring = false
+            }
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
 }
 
 private class MiniIconButton(context: Context, private val size: Int) : ImageButton(context) {

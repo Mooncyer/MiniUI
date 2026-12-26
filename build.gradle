@@ -7,7 +7,7 @@ plugins {
 
 allprojects {
     group = 'mini.ui'
-    version = '0.1.0'
+    version = property('miniui.version')
 
     plugins.withId('maven-publish') {
         publishing.publications.withType(MavenPublication).configureEach {

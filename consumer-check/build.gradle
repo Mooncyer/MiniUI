@@ -3,6 +3,13 @@ plugins {
     id 'org.jetbrains.kotlin.android' version '1.9.20' apply false
 }
 
+def rootProps = new Properties()
+file('../gradle.properties').withInputStream { rootProps.load(it) }
+def miniUiVersion = rootProps.getProperty('miniui.version')
+if (!miniUiVersion) {
+    throw new GradleException('Missing miniui.version in ../gradle.properties')
+}
+
 subprojects {
     apply plugin: 'com.android.application'
     apply plugin: 'org.jetbrains.kotlin.android'
@@ -18,11 +25,19 @@ subprojects {
             minSdk 23
             targetSdk material ? 35 : 30
             versionCode 1
-            versionName '0.1.0'
+            versionName miniUiVersion
+        }
+        buildTypes {
+            release {
+                minifyEnabled true
+                shrinkResources true
+                signingConfig signingConfigs.debug
+                proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            }
         }
         sourceSets.main {
             manifest.srcFile new File(shared, 'main/AndroidManifest.xml')
-            kotlin.srcDir new File(shared, 'main/kotlin')
+            kotlin.srcDirs new File(shared, 'main/kotlin'), new File(shared, "${project.name}/kotlin")
             res.srcDirs new File(shared, 'main/res'), new File(shared, "${project.name}/res")
         }
         compileOptions {
@@ -32,7 +47,7 @@ subprojects {
         kotlinOptions { jvmTarget = material ? '17' : '1.8' }
     }
     dependencies {
-        implementation 'mini.ui:miniui-view:0.1.0'
+        implementation "mini.ui:miniui-view:${miniUiVersion}"
         if (material) {
             implementation 'com.google.android.material:material:1.12.0'
             implementation 'androidx.recyclerview:recyclerview:1.3.2'

@@ -17,7 +17,11 @@ data class MiniColors(
 )
 
 /** 使用 CSS 角度的双色标渐变。正上方为 0°，角度顺时针增加。 */
-data class MiniGradient(val angleDegrees: Float, val startColor: Int, val endColor: Int)
+data class MiniGradient(val angleDegrees: Float, val startColor: Int, val endColor: Int) {
+    init {
+        require(angleDegrees.isFinite()) { "angleDegrees must be finite" }
+    }
+}
 
 /** 尺寸默认以 dp 为单位，以 `Sp` 或 `Percent` 结尾的字段除外。 */
 data class MiniDimensions(
@@ -34,7 +38,19 @@ data class MiniDimensions(
     val roundHorizontalPercent: Int = 14,
     val roundVerticalPercent: Int = 16,
     val mediaGap: Int = 8,
-)
+) {
+    init {
+        require(spaceXs >= 0 && spaceSm >= 0 && spaceMd >= 0 && pageMargin >= 0 && mediaGap >= 0) {
+            "Spacing dimensions must be non-negative"
+        }
+        require(touchMin > 0) { "touchMin must be positive" }
+        require(radius >= 0 && mediaRadius >= 0) { "Corner radius must be non-negative" }
+        require(titleSp > 0 && bodySp > 0 && captionSp > 0) { "Text sizes must be positive" }
+        require(roundHorizontalPercent in 0..49 && roundVerticalPercent in 0..49) {
+            "Round safe margin percent must be in 0..49"
+        }
+    }
+}
 
 data class MiniTokens(
     val colors: MiniColors,

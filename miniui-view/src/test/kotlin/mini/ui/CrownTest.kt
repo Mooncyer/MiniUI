@@ -8,6 +8,7 @@ class CrownTest {
         assertEquals(2f, CrownAxes.first(2f, 4f, 6f), 0f)
         assertEquals(-4f, CrownAxes.first(Float.NaN, -4f, 6f), 0f)
         assertEquals(6f, CrownAxes.first(-0f, Float.POSITIVE_INFINITY, 6f), 0f)
+        assertEquals(6f, CrownAxes.first(Float.NEGATIVE_INFINITY, 0f, 6f), 0f)
         assertEquals(0f, CrownAxes.first(0f, 0f, Float.NaN), 0f)
     }
 
@@ -36,4 +37,16 @@ class CrownTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun zeroSensitivityIsRejected() { CrownAccumulator(0f) }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun negativeSensitivityIsRejected() { CrownAccumulator(-1f) }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun nanSensitivityIsRejected() { CrownAccumulator(Float.NaN) }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun infiniteSensitivitySetterIsRejected() {
+        val wheel = CrownAccumulator(2f)
+        wheel.pixelsPerUnit = Float.POSITIVE_INFINITY
+    }
 }
