@@ -21,7 +21,7 @@
 dependencyResolutionManagement {
     repositories {
         maven {
-            url = uri('../miniui-0.1.1/maven')
+            url = uri('../miniui-0.1.2-Beta/maven')
             content { includeGroup('mini.ui') }
         }
         google()
@@ -31,7 +31,7 @@ dependencyResolutionManagement {
 ```
 
 ```groovy
-dependencies { implementation 'mini.ui:miniui-view:0.1.1' }
+dependencies { implementation 'mini.ui:miniui-view:0.1.2-Beta' }
 ```
 
 默认无主题依赖：MiniRead 可以保留平台 `Theme.Material.NoActionBar`，MiniPic 保留 Material3 与 RecyclerView。在边到边页面用 `ui.page()` 作为满窗口容器，避免宿主和 MiniUI 同时处理相同系统栏；已有自己的安全区或沉浸式页面时，直接复用控件即可。测试宿主见 [ConsumerActivity.kt](../consumer-check/src/main/kotlin/mini/ui/consumercheck/ConsumerActivity.kt)。
@@ -49,7 +49,7 @@ page.addView(ScrollView(this).apply { isFillViewport = true; addView(content) })
 setContentView(page)
 ```
 
-`MiniUi` 还提供图标按钮、带长按动作的列表行、带数值的离散滑块、单选组、可重复绑定封面卡、空态/加载/错误态、确认框。按钮图标必须提供本地化描述。`confirm()` 必须使用 Activity（或带窗口令牌的界面）Context，不可传入 Application Context；弹窗内部采用 `background` 色面加描边与圆屏安全留白，并对确认按钮做了防双击保护。`MiniPage` 重写 `onApplyWindowInsets()`，若宿主需监听输入法（IME）边距，可在自定义监听器内回调 `view.onApplyWindowInsets(insets)` 以保留安全区处理。
+`MiniUi` 还提供图标按钮、带长按动作的列表行、带数值的离散滑块、单选组、可重复绑定封面卡、空态/加载/错误态、确认框。按钮图标必须提供本地化描述。`confirm()` 必须使用 Activity（或带窗口令牌的界面）Context，不可传入 Application Context，并对确认按钮做了防双击保护；默认 `MiniConfirmStyle.CARD` 采用无描边 `surface` 圆角卡片、WindowManager 系统遮罩（深色 `0.72f`、浅色 `0.50f`）、实色危险/确认按钮与升阶纯色取消按钮（由 `neutralRipple` 与 `surface` 合成）；备选 `MiniConfirmStyle.FULLSCREEN` 采用全屏不透明 `background` 确认页（复用 `MiniPage` 安全区与 Insets 处理），按钮样式与普通页面完全一致。`MiniPage` 重写 `onApplyWindowInsets()`，若宿主需监听输入法（IME）边距，可在自定义监听器内回调 `view.onApplyWindowInsets(insets)` 以保留安全区处理。
 
 组件不拉取、解码或缓存封面，在 `RecyclerView.ViewHolder` 中创建一次封面卡，绑定时更新图像、标题和回调，回收时按宿主图像管线取消旧请求（完整可编译示例见 [MediaListHost.kt](../consumer-check/src/material/kotlin/mini/ui/consumercheck/MediaListHost.kt)）：
 

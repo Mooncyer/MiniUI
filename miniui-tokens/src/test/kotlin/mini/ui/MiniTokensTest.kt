@@ -22,10 +22,17 @@ class MiniTokensTest {
             }
             assertTrue(contrast(c.onAccent, c.accent) >= 4.5)
             assertTrue(contrast(c.onAccent, over(c.pressOverlay, c.accent)) >= 4.5)
-            // 确认框内按钮与背景层通过色面差异与描边共同区分。
+            // 无描边卡片弹窗：升阶取消按钮与 surface 需可区分，且实色危险按钮需保证文字可读。
             assertNotEquals(c.background, c.surface)
-            assertTrue(contrast(c.outline, c.background) >= 3)
-            assertTrue(contrast(c.outline, c.surface) >= 3)
+            val dialogCancel = over(c.neutralRipple, c.surface)
+            assertTrue("dialog cancel surface contrast on surface", contrast(dialogCancel, c.surface) >= 1.2)
+            for (foreground in listOf(c.onSurface, c.muted, c.danger)) {
+                assertTrue("dialog cancel text contrast", contrast(foreground, dialogCancel) >= 4.5)
+            }
+            assertTrue(contrast(c.focus, dialogCancel) >= 3)
+            assertTrue(contrast(c.onAccent, c.danger) >= 4.5)
+            assertTrue(contrast(c.onAccent, over(c.pressOverlay, c.danger)) >= 4.5)
+            assertTrue(contrast(c.danger, c.surface) >= 4.5)
             val disabledTrack = over((c.outline and 0x00FFFFFF) or (0x61 shl 24), c.surface)
             assertTrue(contrast(c.muted, disabledTrack) >= 3)
         }

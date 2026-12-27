@@ -11,6 +11,7 @@ import android.widget.ScrollView
 import mini.ui.CrownDispatcher
 import mini.ui.CrownMode
 import mini.ui.MiniButtonStyle
+import mini.ui.MiniConfirmStyle
 import mini.ui.MiniStatus
 import mini.ui.MiniTokens
 import mini.ui.MiniUi
@@ -74,6 +75,7 @@ class ConsumerActivity : Activity() {
                     getString(R.string.confirm),
                     getString(R.string.cancel),
                     destructive = true,
+                    style = if (light) MiniConfirmStyle.FULLSCREEN else MiniConfirmStyle.CARD,
                 ) {}
                 activeDialog?.show()
             })

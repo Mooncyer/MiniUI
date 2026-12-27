@@ -13,6 +13,7 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
     <string name="gradient_buttons">Gradient buttons</string>
+    <string name="fullscreen_dialogs">Fullscreen confirm dialogs</string>
     <string name="crown_enabled">Crown scrolling</string>
     <string name="crown_speed">Scroll speed</string>
     <string name="crown_speed_value">Level %1$d</string>

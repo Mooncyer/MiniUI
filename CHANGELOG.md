@@ -1,5 +1,32 @@
 # 变更记录
 
+## 0.1.2-Beta - 2026-12-27
+
+### 弹窗重制
+
+- `MiniUi.confirm()`：彻底移除 `0.1.1` 在弹窗卡片与按钮上添加的 `1dp` `outline` 描边，以及 `interactionBackground()` 中不再使用的 `outlineColor` 分支，回归「现代、扁平、简洁、最少图层」原则。
+- 默认样式 **`MiniConfirmStyle.CARD`**（方案 A-1）：无描边 `surface` 圆角卡片 + `FLAG_DIM_BEHIND` 系统合成器遮罩（深色 `0.72f`、浅色 `0.50f`）；常规确认用 `accent` 实底 + `onAccent` 文字，危险确认用 `danger` 实底 + `onAccent` 文字，取消用由 `neutralRipple` 与 `surface` 合成的升阶纯色底（`compositeOver`）+ `onSurface` 文字，不改变 `miniui-tokens.json` 既有 12 个角色。
+- 新增备选样式 **`MiniConfirmStyle.FULLSCREEN`**（方案 B）：全屏不透明 `background` 确认页（复用 `MiniPage` 安全区与 Insets 处理，并安全同步状态栏/导航栏图标对比），清除遮罩，内部按钮与普通页面 100% 一致。
+- `sample` 设置页新增「全屏确认弹窗」开关（支持中英文与持久化），方便在真机同时审查两种弹窗风格 × 深浅主题 × 常规/危险操作。
+- 扩充 `MiniTokensTest` 对比度校验与 `MiniUiInstrumentedTest` 对两种弹窗样式的自动化断言。
+
+### 工具链与依赖更新（T2）
+
+- 核查 `MiniPic` 与 `MiniRead` 的 `Elementary_Design.md` 后确认 T2 仍满足 `minSdk 23`（Android 6.0）、`targetSdk 30`、`armeabi-v7a` / `arm64-v8a` 与轻量化目标，已升级至最新稳定工具链：
+  - Android Gradle Plugin `8.1.0` → **`9.5.3`**（启用 Built-in Kotlin，移除 `org.jetbrains.kotlin.android` 插件）
+  - Gradle Wrapper `8.13` → **`9.9.4`**（修复多项安全公告，更新官方 SHA-256 校验值）
+  - Kotlin `1.9.20` → **`2.5.0`**（迁移至 `compilerOptions`，字节码目标保持 `JVM_1_8`，运行时环境最低 JDK 17）
+  - `compileSdk` `35` → **`36`**（`minSdk 23` 不变，`consumer-check/platform` `targetSdk 30` 不变）
+  - `androidx.test:runner` `1.6.2` → **`1.7.0`**，`androidx.test.ext:junit` `1.2.1` → **`1.3.0`**
+  - `consumer-check`：`com.google.android.material:material` `1.12.0` → **`1.14.0`**，`androidx.recyclerview:recyclerview` `1.3.2` → **`1.4.0`**
+  - `miniui-tokens` 与 `miniui-view` 继续保持**零第三方运行时依赖**。
+- **下游升级提示**：因本版升级至 Kotlin `2.5.0` / AGP `9.5.3`，`MiniRead` 与 `MiniPic` 后续升级接入 `0.1.2` 时需同步升级其 AGP 与 Kotlin 版本。
+
+### 构建与发布
+
+- `sample/build.gradle`：`versionCode` 升至 `2`，新增 `MINIUI_SIGNING_*` 环境变量驱动的 PKCS#12 发布签名及 `-PrequireReleaseSigning=true` 校验。
+- `.github/workflows/ci.yml`：Actions 升级至最新主版本（`checkout@v7`、`setup-java@v6`、`setup-python@v7`、`gradle/actions@v6`、`upload-artifact@v7`），补齐 `*-Beta` 分支与 `workflow_dispatch` 触发，并在 beta/release 分支上输出经 `apksigner` 校验的签名 Release APK、Maven ZIP 与 `SHA256SUMS.txt` Artifacts。
+
 ## 0.1.1 - 2026-12-26
 
 ### 修复

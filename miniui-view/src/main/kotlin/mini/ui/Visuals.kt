@@ -50,15 +50,13 @@ internal fun interactionBackground(
     radiusDp: Int = tokens.dimensions.radius,
     primary: Boolean = false,
     gradient: MiniGradient? = null,
-    outlineColor: Int? = null,
 ): RippleDrawable {
     val colors = tokens.colors
     val radius = context.dp(radiusDp).toFloat()
     val focusStroke = context.dp(2).coerceAtLeast(1)
-    val normalStroke = context.dp(1).coerceAtLeast(1)
     val focusColor = if (primary) colors.onAccent else colors.focus
     val disabledFill = if (primary) colors.surface else fill
-    val content = if (gradient == null && outlineColor == null) {
+    val content = if (gradient == null) {
         // 将纯色填充与焦点描边状态交给绘制它们的 Drawable，
         // 避免嵌套选择器还需从初始空状态切换。
         GradientDrawable().apply {
@@ -68,13 +66,6 @@ internal fun interactionBackground(
                 arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf(android.R.attr.state_focused), intArrayOf()),
                 intArrayOf(Color.TRANSPARENT, focusColor, Color.TRANSPARENT),
             ))
-        }
-    } else if (gradient == null) {
-        val border = checkNotNull(outlineColor)
-        StateListDrawable().apply {
-            addState(intArrayOf(-android.R.attr.state_enabled), rounded(disabledFill, radius, normalStroke, border))
-            addState(intArrayOf(android.R.attr.state_focused), rounded(fill, radius, focusStroke, focusColor))
-            addState(intArrayOf(), rounded(fill, radius, normalStroke, border))
         }
     } else {
         StateListDrawable().apply {
@@ -90,6 +81,16 @@ internal fun interactionBackground(
 
 internal fun withAlpha(argb: Int, alpha: Int): Int =
     (argb and 0x00FFFFFF) or (alpha.coerceIn(0, 255) shl 24)
+
+/** 将半透明叠加色按 src-over 混合到不透明背景色上，输出不透明 ARGB。 */
+internal fun compositeOver(overlay: Int, background: Int): Int {
+    val alpha = Color.alpha(overlay) / 255f
+    val inv = 1f - alpha
+    val r = (Color.red(background) * inv + Color.red(overlay) * alpha).roundToInt().coerceIn(0, 255)
+    val g = (Color.green(background) * inv + Color.green(overlay) * alpha).roundToInt().coerceIn(0, 255)
+    val b = (Color.blue(background) * inv + Color.blue(overlay) * alpha).roundToInt().coerceIn(0, 255)
+    return Color.rgb(r, g, b)
+}
 
 internal data class GradientLine(val x0: Float, val y0: Float, val x1: Float, val y1: Float)
 

@@ -248,33 +248,65 @@ class MiniUiInstrumentedTest {
         assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, errorTitle.accessibilityLiveRegion)
     }
 
-    @Test fun confirmDialogGuardsDoubleTapUsesOutlineAndSafeContainer() = onMain { base ->
+    @Test fun confirmDialogSupportsTonalCardAndFullscreenWithoutStrokes() = onMain { base ->
         val context = configured(base, round = true)
-        val ui = MiniUi(context)
+        val darkUi = MiniUi(context, MiniTokens.Dark)
         var confirms = 0
-        val dialog = ui.confirm("Delete", "Confirm action", "Delete", "Cancel", destructive = true) { confirms++ }
-        val outer = dialog.window!!.decorView.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
+        val dialog = darkUi.confirm("Delete", "Confirm action", "Delete", "Cancel", destructive = true) { confirms++ }
+        val window = checkNotNull(dialog.window)
+        assertTrue((window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0)
+        assertEquals(0.72f, window.attributes.dimAmount, 0.01f)
+        val outer = window.decorView.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
         val side = context.dp(200)
         size(outer, side, context.dp(200))
         assertEquals(percent(side, 14), outer.paddingLeft)
         assertEquals(percent(side, 16), outer.paddingTop)
         val scroll = outer.getChildAt(0) as ScrollView
         val cardBg = scroll.background as GradientDrawable
-        assertEquals(MiniTokens.Dark.colors.background, cardBg.color?.defaultColor)
+        assertEquals(MiniTokens.Dark.colors.surface, cardBg.color?.defaultColor)
         val content = scroll.getChildAt(0) as LinearLayout
         val confirmButton = content.getChildAt(2) as Button
         val cancelButton = content.getChildAt(3) as Button
-        assertTrue((confirmButton.background as RippleDrawable).getDrawable(0) is StateListDrawable)
-        assertTrue((cancelButton.background as RippleDrawable).getDrawable(0) is StateListDrawable)
+        val confirmFill = (confirmButton.background as RippleDrawable).getDrawable(0) as GradientDrawable
+        val cancelFill = (cancelButton.background as RippleDrawable).getDrawable(0) as GradientDrawable
+        assertEquals(MiniTokens.Dark.colors.danger, confirmFill.color?.defaultColor)
+        assertEquals(MiniTokens.Dark.colors.onAccent, confirmButton.currentTextColor)
+        assertEquals(compositeOver(MiniTokens.Dark.colors.neutralRipple, MiniTokens.Dark.colors.surface), cancelFill.color?.defaultColor)
         assertTrue(confirmButton.performClick())
         assertTrue(confirmButton.performClick())
         assertEquals(1, confirms)
 
+        val lightUi = MiniUi(context, MiniTokens.Light)
+        val lightDialog = lightUi.confirm("Reset", "Reset now?", "Reset", "Cancel") {}
+        assertEquals(0.50f, checkNotNull(lightDialog.window).attributes.dimAmount, 0.01f)
+        val lightScroll = (lightDialog.window!!.decorView.findViewById<ViewGroup>(android.R.id.content)
+            .getChildAt(0) as ViewGroup).getChildAt(0) as ScrollView
+        assertEquals(MiniTokens.Light.colors.surface, (lightScroll.background as GradientDrawable).color?.defaultColor)
+        val lightContent = lightScroll.getChildAt(0) as LinearLayout
+        val lightCancelFill = ((lightContent.getChildAt(3) as Button).background as RippleDrawable).getDrawable(0) as GradientDrawable
+        assertEquals(compositeOver(MiniTokens.Light.colors.neutralRipple, MiniTokens.Light.colors.surface), lightCancelFill.color?.defaultColor)
+
         var canceledConfirms = 0
-        val second = ui.confirm("Reset", "Reset now?", "Reset", "Cancel") { canceledConfirms++ }
-        val secondContent = ((second.window!!.decorView.findViewById<ViewGroup>(android.R.id.content)
-            .getChildAt(0) as ViewGroup).getChildAt(0) as ScrollView).getChildAt(0) as LinearLayout
-        assertTrue(secondContent.getChildAt(3).performClick())
+        val fullscreen = darkUi.confirm(
+            "Delete",
+            "Delete permanently?",
+            "Delete",
+            "Cancel",
+            destructive = true,
+            style = MiniConfirmStyle.FULLSCREEN,
+        ) { canceledConfirms++ }
+        val fullWindow = checkNotNull(fullscreen.window)
+        assertEquals(0, fullWindow.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        assertEquals(MiniTokens.Dark.colors.background, (fullWindow.decorView.background as ColorDrawable).color)
+        val fullOuter = fullWindow.decorView.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as MiniPage
+        val fullScroll = fullOuter.getChildAt(0) as ScrollView
+        assertNull(fullScroll.background)
+        val fullContent = fullScroll.getChildAt(0) as LinearLayout
+        val fullConfirm = fullContent.getChildAt(2) as Button
+        val fullCancel = fullContent.getChildAt(3) as Button
+        assertEquals(MiniTokens.Dark.colors.surface, ((fullConfirm.background as RippleDrawable).getDrawable(0) as GradientDrawable).color?.defaultColor)
+        assertEquals(MiniTokens.Dark.colors.danger, fullConfirm.currentTextColor)
+        assertTrue(fullCancel.performClick())
         assertEquals(0, canceledConfirms)
     }
 

@@ -13,6 +13,8 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.Window
+import android.view.WindowInsetsController
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageButton
@@ -26,6 +28,7 @@ import kotlin.math.roundToInt
 
 enum class MiniButtonStyle { PRIMARY, SECONDARY, DANGER }
 enum class MiniStatus { EMPTY, LOADING, ERROR }
+enum class MiniConfirmStyle { CARD, FULLSCREEN }
 
 /** 创建 Android 原生 View；应用状态、导航和持久化由宿主管理。 */
 class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
@@ -59,23 +62,25 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
         style: MiniButtonStyle = MiniButtonStyle.PRIMARY,
         useGradient: Boolean = false,
         onClick: () -> Unit,
-    ): Button = createButton(label, style, useGradient, outlineColor = null, onClick = onClick)
+    ): Button = createButton(label, style, useGradient, onClick = onClick)
 
     private fun createButton(
         label: CharSequence,
         style: MiniButtonStyle = MiniButtonStyle.PRIMARY,
         useGradient: Boolean = false,
-        outlineColor: Int? = null,
+        fillOverride: Int? = null,
+        textColorOverride: Int? = null,
         onClick: () -> Unit,
     ): Button = Button(context).apply {
         disableForceDark()
         val primary = style == MiniButtonStyle.PRIMARY
-        val textColor = when (style) {
+        val textColor = textColorOverride ?: when (style) {
             MiniButtonStyle.PRIMARY -> c.onAccent
             MiniButtonStyle.SECONDARY -> c.onSurface
             MiniButtonStyle.DANGER -> c.danger
         }
-        val gradient = tokens.gradient.takeIf { primary && useGradient && tokens.isDark }
+        val fill = fillOverride ?: if (primary) c.accent else c.surface
+        val gradient = tokens.gradient.takeIf { primary && useGradient && tokens.isDark && fillOverride == null }
         text = label
         setSingleLine(false)
         isAllCaps = false
@@ -92,10 +97,9 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
         background = interactionBackground(
             context,
             tokens,
-            if (primary) c.accent else c.surface,
+            fill,
             primary = primary,
             gradient = gradient,
-            outlineColor = outlineColor,
         )
         setPaddingRelative(context.dp(d.spaceMd), context.dp(d.spaceSm), context.dp(d.spaceMd), context.dp(d.spaceSm))
         setOnClickListener { onClick() }
@@ -198,6 +202,8 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
     /**
      * 返回尚未显示的对话框；返回或取消均不会调用 [onConfirm]。
      *
+     * 默认 [MiniConfirmStyle.CARD] 为无描边 `surface` 圆角卡片配合系统遮罩与色面分层按钮；
+     * [MiniConfirmStyle.FULLSCREEN] 为全屏纯 `background` 确认页，按钮与普通页面完全一致。
      * 调用方需提供 Activity（或带窗口令牌的界面）Context，不可传入 Application Context。
      */
     fun confirm(
@@ -206,58 +212,112 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
         confirmLabel: CharSequence,
         cancelLabel: CharSequence,
         destructive: Boolean = false,
+        style: MiniConfirmStyle = MiniConfirmStyle.CARD,
         onConfirm: () -> Unit,
     ): Dialog {
         val dialog = Dialog(context)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val fullscreen = style == MiniConfirmStyle.FULLSCREEN
         val dp12 = context.dp(d.spaceMd)
-        val border = context.dp(1).coerceAtLeast(1)
+        val titleColor = if (fullscreen) c.onBackground else c.onSurface
+        val messageColor = if (fullscreen) c.onBackground else c.onSurface
         var confirmed = false
+        val confirmButton = if (fullscreen) {
+            createButton(
+                confirmLabel,
+                if (destructive) MiniButtonStyle.DANGER else MiniButtonStyle.PRIMARY,
+            ) {
+                if (confirmed) return@createButton
+                confirmed = true
+                dialog.dismiss()
+                onConfirm()
+            }
+        } else {
+            createButton(
+                confirmLabel,
+                MiniButtonStyle.PRIMARY,
+                fillOverride = if (destructive) c.danger else c.accent,
+                textColorOverride = c.onAccent,
+            ) {
+                if (confirmed) return@createButton
+                confirmed = true
+                dialog.dismiss()
+                onConfirm()
+            }
+        }
+        val cancelFill = if (fullscreen) null else compositeOver(c.neutralRipple, c.surface)
+        val cancelButton = createButton(
+            cancelLabel,
+            MiniButtonStyle.SECONDARY,
+            fillOverride = cancelFill,
+        ) {
+            if (!confirmed) dialog.cancel()
+        }
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp12, dp12, dp12, dp12)
-            addView(label(title, d.titleSp, c.onSurface, true).apply {
+            addView(label(title, d.titleSp, titleColor, true).apply {
                 if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
             })
-            addView(label(message, d.bodySp, c.onSurface), LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+            addView(label(message, d.bodySp, messageColor), LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
                 topMargin = context.dp(d.spaceXs)
                 bottomMargin = context.dp(d.spaceMd)
             })
-            addView(
-                createButton(
-                    confirmLabel,
-                    if (destructive) MiniButtonStyle.DANGER else MiniButtonStyle.PRIMARY,
-                    outlineColor = if (destructive) c.outline else null,
-                ) {
-                    if (confirmed) return@createButton
-                    confirmed = true
-                    dialog.dismiss()
-                    onConfirm()
-                },
-                LayoutParams(MATCH_PARENT, WRAP_CONTENT),
-            )
-            addView(
-                createButton(cancelLabel, MiniButtonStyle.SECONDARY, outlineColor = c.outline) {
-                    if (!confirmed) dialog.cancel()
-                },
-                LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = context.dp(d.spaceXs) },
-            )
+            addView(confirmButton, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(cancelButton, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                topMargin = context.dp(d.spaceXs)
+            })
         }
         val scroll = ScrollView(context).apply {
             disableForceDark()
-            background = rounded(c.background, context.dp(d.radius).toFloat(), border, c.outline)
-            addView(content, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            isFillViewport = fullscreen
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            if (!fullscreen) {
+                background = rounded(c.surface, context.dp(d.radius).toFloat())
+            }
+            val lp = FrameLayout.LayoutParams(
+                MATCH_PARENT,
+                WRAP_CONTENT,
+                if (fullscreen) Gravity.CENTER_VERTICAL else Gravity.NO_GRAVITY,
+            )
+            addView(content, lp)
         }
-        val outer = DialogSafeContainer(context, d)
-        outer.disableForceDark()
-        outer.addView(scroll, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER))
+        val outer = if (fullscreen) {
+            page().apply {
+                addView(scroll, LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                    override fun onViewAttachedToWindow(v: View) {
+                        syncFullscreenBars(dialog.window)
+                    }
+
+                    override fun onViewDetachedFromWindow(v: View) = Unit
+                })
+            }
+        } else {
+            DialogSafeContainer(context, d).apply {
+                disableForceDark()
+                addView(scroll, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER))
+            }
+        }
         dialog.setTitle(title)
         dialog.setContentView(outer)
         dialog.setCanceledOnTouchOutside(false)
         dialog.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setGravity(Gravity.CENTER)
-            setLayout(MATCH_PARENT, WRAP_CONTENT)
+            if (fullscreen) {
+                setBackgroundDrawable(ColorDrawable(c.background))
+                clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                setLayout(MATCH_PARENT, MATCH_PARENT)
+                if (Build.VERSION.SDK_INT >= 30) {
+                    setDecorFitsSystemWindows(false)
+                }
+            } else {
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                setDimAmount(if (tokens.isDark) 0.72f else 0.50f)
+                setGravity(Gravity.CENTER)
+                setLayout(MATCH_PARENT, WRAP_CONTENT)
+            }
         }
         return dialog
     }
@@ -267,6 +327,32 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
             this.text = text
             miniText(size, color, bold)
         }
+
+    @Suppress("DEPRECATION")
+    private fun syncFullscreenBars(window: Window?) {
+        window ?: return
+        val light = !tokens.isDark
+        if (Build.VERSION.SDK_INT >= 30) {
+            val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
+        } else {
+            var flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            if (light) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            if (light && Build.VERSION.SDK_INT >= 26) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            window.decorView.systemUiVisibility = flags
+        }
+        if (Build.VERSION.SDK_INT < 35) {
+            window.statusBarColor = Color.TRANSPARENT
+            window.navigationBarColor = Color.TRANSPARENT
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+    }
 }
 
 private class DialogSafeContainer(context: Context, private val dimensions: MiniDimensions) : FrameLayout(context) {

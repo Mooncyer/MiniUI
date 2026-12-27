@@ -20,6 +20,7 @@ import android.window.OnBackInvokedDispatcher
 import mini.ui.CrownDispatcher
 import mini.ui.CrownMode
 import mini.ui.MiniButtonStyle
+import mini.ui.MiniConfirmStyle
 import mini.ui.MiniLayout
 import mini.ui.MiniStatus
 import mini.ui.MiniTokens
@@ -42,6 +43,7 @@ class MainActivity : Activity() {
     private var baseline = false
     private var light = false
     private var gradient = false
+    private var fullscreenDialogs = false
     private var crownEnabled = true
     private var crownSpeed = 4
     private var notesVisible = true
@@ -56,6 +58,7 @@ class MainActivity : Activity() {
             light = savedInstanceState.getBoolean("light", light)
             gradient = savedInstanceState.getBoolean("gradient", gradient)
         }
+        fullscreenDialogs = preferences.getBoolean("fullscreen_dialogs", false)
         crownEnabled = preferences.getBoolean("crown", true)
         crownSpeed = preferences.getInt("speed", 4).coerceIn(1, 8)
         notesVisible = preferences.getBoolean("notes", true)
@@ -150,6 +153,7 @@ class MainActivity : Activity() {
 
     private fun saveSettings() {
         preferences.edit().putBoolean("light", light).putBoolean("gradient", gradient)
+            .putBoolean("fullscreen_dialogs", fullscreenDialogs)
             .putBoolean("crown", crownEnabled).putInt("speed", crownSpeed)
             .putBoolean("notes", notesVisible).apply()
     }
@@ -334,6 +338,10 @@ class MainActivity : Activity() {
         }
         gradientSwitch.isEnabled = !light
         append(body, gradientSwitch)
+        append(body, ui.switchRow(getString(R.string.fullscreen_dialogs), fullscreenDialogs) {
+            fullscreenDialogs = it
+            saveSettings()
+        })
         section(body, R.string.section_crown)
         append(body, ui.switchRow(getString(R.string.crown_enabled), crownEnabled) {
             crownEnabled = it
@@ -350,6 +358,7 @@ class MainActivity : Activity() {
             showConfirmation(ui, R.string.restore_defaults, R.string.restore_defaults_message, R.string.restore) {
                 light = false
                 gradient = false
+                fullscreenDialogs = false
                 crownEnabled = true
                 crownSpeed = 4
                 saveSettings()
@@ -378,7 +387,8 @@ class MainActivity : Activity() {
         destructive: Boolean = false, confirm: () -> Unit) {
         activeDialog?.setOnDismissListener(null)
         activeDialog?.dismiss()
-        val dialog = ui.confirm(getString(title), getString(message), getString(action), getString(R.string.cancel), destructive, confirm)
+        val style = if (fullscreenDialogs) MiniConfirmStyle.FULLSCREEN else MiniConfirmStyle.CARD
+        val dialog = ui.confirm(getString(title), getString(message), getString(action), getString(R.string.cancel), destructive, style, confirm)
         activeDialog = dialog
         crown.target = null
         dialog.setOnDismissListener {

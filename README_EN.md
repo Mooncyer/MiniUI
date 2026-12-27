@@ -13,7 +13,7 @@ MiniUI is a native Android View component library written in Kotlin for smartwat
 Download the Maven archive from [GitHub Releases](https://github.com/Mooncyer/MiniUI/releases/latest), register the extracted `maven/` directory in your `settings.gradle`, and add:
 
 ```groovy
-dependencies { implementation 'mini.ui:miniui-view:0.1.1' }
+dependencies { implementation 'mini.ui:miniui-view:0.1.2-Beta' }
 ```
 
 Always depend on the Maven coordinate rather than copying a standalone AAR so that `miniui-tokens` is resolved automatically. Detailed design guidance, `RecyclerView` reuse patterns, and OPPO Watch crown integration are documented in [`docs/design-and-integration.md`](docs/design-and-integration.md) (Chinese).
@@ -31,7 +31,7 @@ Always depend on the Maven coordinate rather than copying a standalone AAR so th
 
 ## Build From Source
 
-Requires JDK 17, Android SDK Platform 35, and Python 3 (for packaging, benchmarking, and tool tests). Uses AGP 8.1.0 and Kotlin 1.9.20 for compatibility with existing host projects, with Gradle 8.13 Wrapper (SHA-256 verified). The single version source is `miniui.version` in [`gradle.properties`](gradle.properties).
+Requires JDK 17+, Android SDK Platform 36 (Build Tools 36.0.0+), and Python 3 (for packaging, benchmarking, and tool tests). Uses AGP 9.5.3 (built-in Kotlin), Kotlin 2.5.0, and Gradle 9.9.4 Wrapper (SHA-256 verified), compiling JVM 1.8 bytecode with `minSdk 23`. Downstream hosts (`MiniRead`, `MiniPic`) must upgrade to AGP 9.x / Kotlin 2.5.0 when adopting `0.1.2-Beta`. The single version source is `miniui.version` in [`gradle.properties`](gradle.properties).
 
 ```bash
 python3 -m unittest discover -s tools/tests -v
@@ -41,7 +41,7 @@ python3 -m unittest discover -s tools/tests -v
 python3 tools/package-maven.py --apk sample/build/outputs/apk/release/sample-release.apk
 ```
 
-The demo release APK is signed with the local debug keystore and is intended for evaluation/benchmarking only.
+Without `MINIUI_SIGNING_*` environment variables, local demo release APKs are signed with the debug keystore for evaluation only. CI release builds pass `-PrequireReleaseSigning=true` to require PKCS#12 signing.
 
 ## License
 

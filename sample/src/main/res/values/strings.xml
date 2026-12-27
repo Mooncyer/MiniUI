@@ -14,6 +14,7 @@
     <string name="theme_dark">深色</string>
     <string name="theme_light">浅色</string>
     <string name="gradient_buttons">渐变按钮</string>
+    <string name="fullscreen_dialogs">全屏确认弹窗</string>
     <string name="crown_enabled">表冠滚动</string>
     <string name="crown_speed">滚动速度</string>
     <string name="crown_speed_value">%1$d 档</string>
