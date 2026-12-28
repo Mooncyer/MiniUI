@@ -21,7 +21,7 @@
 dependencyResolutionManagement {
     repositories {
         maven {
-            url = uri('../miniui-0.1.2/maven')
+            url = uri('../miniui-0.1.3/maven')
             content { includeGroup('mini.ui') }
         }
         google()
@@ -31,22 +31,20 @@ dependencyResolutionManagement {
 ```
 
 ```groovy
-dependencies { implementation 'mini.ui:miniui-view:0.1.2' }
+dependencies { implementation 'mini.ui:miniui-view:0.1.3' }
 ```
 
-默认无主题依赖：MiniRead 可以保留平台 `Theme.Material.NoActionBar`，MiniPic 保留 Material3 与 RecyclerView。在边到边页面用 `ui.page()` 作为满窗口容器，避免宿主和 MiniUI 同时处理相同系统栏；已有自己的安全区或沉浸式页面时，直接复用控件即可。测试宿主见 [ConsumerActivity.kt](../consumer-check/src/main/kotlin/mini/ui/consumercheck/ConsumerActivity.kt)。
+默认无主题依赖：MiniRead 可以保留平台 `Theme.Material.NoActionBar`，MiniPic 保留 Material3 与 RecyclerView。在边到边页面用 `ui.page()` 或 `ui.scrollPage()` 作为满窗口容器，避免宿主和 MiniUI 同时处理相同系统栏；已有自己的安全区或沉浸式页面时，直接复用控件即可。测试宿主见 [ConsumerActivity.kt](../consumer-check/src/main/kotlin/mini/ui/consumercheck/ConsumerActivity.kt)。
 
 ```kotlin
 val ui = MiniUi(this, if (lightTheme) MiniTokens.Light else MiniTokens.Dark)
-val page = ui.page()
-val content = LinearLayout(this).apply {
-    orientation = LinearLayout.VERTICAL
-    addView(ui.header(getString(R.string.settings)))
+val scaffold = ui.scrollPage(getString(R.string.settings))
+scaffold.body.apply {
+    addView(ui.sectionHeader(getString(R.string.appearance)))
     addView(ui.switchRow(getString(R.string.enable_feature), enabled) { enabled = it })
     addView(ui.button(getString(R.string.import_action), useGradient = true) { openImporter() })
 }
-page.addView(ScrollView(this).apply { isFillViewport = true; addView(content) })
-setContentView(page)
+setContentView(scaffold.page)
 ```
 
 `MiniUi` 还提供图标按钮、带长按动作的列表行、带前置/后置插槽的 `itemRow`、带数值的离散滑块、单选组、可重复绑定封面卡、无描边输入框 `textField`、分区标题 `sectionHeader`、空态/加载/错误态、通用弹窗 `dialog()` 与确认框 `confirm()`。`column()`、`scroll()`、`scrollPage()` 与 `actionPage()` 可直接替代宿主侧重复的行间距与脚手架样板；`header()` 默认最多两行并省略号截断，支持可选 `onTitleClick` 按压水波纹反馈（建议重要返回/退出操作同时提供明确的 `leadingAction` 图标）。
@@ -114,4 +112,4 @@ OWW211 的表冠底层上报 `REL_WHEEL`，需在 Activity 默认分派前读取
 
 ## 适配新渲染器
 
-自 `0.1.3-Beta` 起，生成的 JSON 使用 `schemaVersion: 2` 与 `#AARRGGBB` 字符串，尺寸按 `dimensionsDp`、`textSp`、`safeMarginPercent` 分组，动效契约位于 `motion`（包含 `durationsMs`、`offsetsDp`、`alpha`、`scale`、`dialogDim` 与 `easings`）。冰蓝渐变是 CSS 顺时针角度，两端偏移为 0 和 1。Flutter、Compose 等可直接映射语义色、尺寸和动效曲线，不复制 Android View 源码；保留按下、焦点、选中和禁用状态的行为，以平台原生实现触控与无障碍。设计参考：[Wear OS 色彩角色](https://developer.android.com/design/ui/wear/guides/styles/color/roles-tokens?hl=zh-cn)和[触控目标](https://developer.android.com/design/ui/wear/guides/m2-5/components/buttons?hl=zh-cn)。
+自 `0.1.3` 起，生成的 JSON 使用 `schemaVersion: 2` 与 `#AARRGGBB` 字符串，尺寸按 `dimensionsDp`、`textSp`、`safeMarginPercent` 分组，动效契约位于 `motion`（包含 `durationsMs`、`offsetsDp`、`alpha`、`scale`、`dialogDim` 与 `easings`）。冰蓝渐变是 CSS 顺时针角度，两端偏移为 0 和 1。Flutter、Compose 等可直接映射语义色、尺寸和动效曲线，不复制 Android View 源码；保留按下、焦点、选中和禁用状态的行为，以平台原生实现触控与无障碍。设计参考：[Wear OS 色彩角色](https://developer.android.com/design/ui/wear/guides/styles/color/roles-tokens?hl=zh-cn)和[触控目标](https://developer.android.com/design/ui/wear/guides/m2-5/components/buttons?hl=zh-cn)。
