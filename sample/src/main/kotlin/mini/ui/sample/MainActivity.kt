@@ -469,7 +469,7 @@ class MainActivity : Activity() {
                         dialog.dismiss()
                     }
                 },
-                MiniAction(getString(R.string.cancel), MiniButtonStyle.SECONDARY),
+                MiniAction(getString(R.string.cancel), MiniButtonStyle.SECONDARY) {},
             ),
             style = style,
         )
