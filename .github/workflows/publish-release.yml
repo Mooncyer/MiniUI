@@ -1,0 +1,79 @@
+name: Publish GitHub Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. 0.1.2)"
+        required: true
+        type: string
+      run_id:
+        description: "CI workflow run ID containing signed release artifact"
+        required: true
+        type: string
+      artifact_name:
+        description: "Artifact name uploaded by CI"
+        required: true
+        default: "MiniUI-main-release-review"
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Download signed release artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: ${{ inputs.artifact_name }}
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: release-raw
+
+      - name: Verify checksums and prepare flat assets
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          cp "release-raw/build/miniui-${TAG}-maven.zip" \
+             "release-raw/sample/build/outputs/apk/release/sample-release.apk" \
+             "release-raw/build/SHA256SUMS.txt" \
+             release-assets/
+          cd release-assets
+          sha256sum -c SHA256SUMS.txt
+          ls -lh
+
+      - name: Create GitHub Release and upload assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          NOTES="docs/releases/v${TAG}.md"
+          if [ -f "$NOTES" ]; then
+            gh release create "$TAG" \
+              --title "MiniUI v${TAG}" \
+              --notes-file "$NOTES" \
+              --latest \
+              --verify-tag \
+              "release-assets/miniui-${TAG}-maven.zip" \
+              "release-assets/sample-release.apk" \
+              "release-assets/SHA256SUMS.txt"
+          else
+            gh release create "$TAG" \
+              --title "MiniUI v${TAG}" \
+              --generate-notes \
+              --latest \
+              --verify-tag \
+              "release-assets/miniui-${TAG}-maven.zip" \
+              "release-assets/sample-release.apk" \
+              "release-assets/SHA256SUMS.txt"
+          fi
