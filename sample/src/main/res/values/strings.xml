@@ -15,9 +15,15 @@
     <string name="theme_light">浅色</string>
     <string name="gradient_buttons">渐变按钮</string>
     <string name="fullscreen_dialogs">全屏确认弹窗</string>
+    <string name="motion_enabled">页面转场动画</string>
     <string name="crown_enabled">表冠滚动</string>
     <string name="crown_speed">滚动速度</string>
     <string name="crown_speed_value">%1$d 档</string>
+    <string name="dialog_preview">自定义输入弹窗</string>
+    <string name="dialog_preview_hint">输入新名称</string>
+    <string name="dialog_preview_default">示例相册</string>
+    <string name="dialog_preview_empty">名称不能为空</string>
+    <string name="dialog_preview_save">保存</string>
     <string name="restore_defaults">恢复默认设置</string>
     <string name="restore_defaults_message">要恢复默认的主题、按钮样式和表冠设置吗？</string>
     <string name="restore">恢复</string>

@@ -14,9 +14,15 @@
     <string name="theme_light">Light</string>
     <string name="gradient_buttons">Gradient buttons</string>
     <string name="fullscreen_dialogs">Fullscreen confirm dialogs</string>
+    <string name="motion_enabled">Page transitions</string>
     <string name="crown_enabled">Crown scrolling</string>
     <string name="crown_speed">Scroll speed</string>
     <string name="crown_speed_value">Level %1$d</string>
+    <string name="dialog_preview">Custom input dialog</string>
+    <string name="dialog_preview_hint">Enter a name</string>
+    <string name="dialog_preview_default">Sample album</string>
+    <string name="dialog_preview_empty">Name cannot be empty</string>
+    <string name="dialog_preview_save">Save</string>
     <string name="restore_defaults">Restore defaults</string>
     <string name="restore_defaults_message">Restore the default theme, button style, and crown settings?</string>
     <string name="restore">Restore</string>

@@ -13,7 +13,7 @@ MiniUI 是为 Android 手表设计的 Kotlin 原生 View 组件库，适合在�
 从 [GitHub 发行版](https://github.com/Mooncyer/MiniUI/releases/latest) 获取 Maven 压缩包，将解压出的 `maven/` 目录加入宿主的依赖仓库，再添加：
 
 ```groovy
-dependencies { implementation 'mini.ui:miniui-view:0.1.2' }
+dependencies { implementation 'mini.ui:miniui-view:0.1.3-Beta' }
 ```
 
 建议通过 Maven 坐标接入，不要只复制单个 AAR，以免遗漏 Token 依赖。仓库配置、常用组件、`RecyclerView` 复用示例和 OPPO Watch 表冠接入见[设计与接入指南](docs/design-and-integration.md)。使用或分发前请阅读[许可证](#许可证)。

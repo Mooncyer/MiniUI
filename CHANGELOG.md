@@ -1,5 +1,34 @@
 # 变更记录
 
+## 0.1.3-Beta - 2026-12-28
+
+### 动画集成
+
+- **`miniui-tokens` 新增 `MiniEasing` 与 `MiniMotion`**：将手表短促交互的时长（`pageEnterMs = 200`、`pageExitMs = 155`、`minSettleMs = 45`、`dialogEnterMs = 160`、`dialogExitMs = 120`、`stateFadeMs = 140`、`pressMs = 90`、`releaseMs = 120`）、位移/透明/缩放幅度、弹窗深浅遮罩系数（`0.72f` / `0.50f`）与三次贝塞尔曲线（`Standard`、`Enter`、`Exit`）收拢为语义契约，挂载于 `MiniTokens.motion`（向后兼容默认参数）。
+- **`miniui-tokens.json` 升级至 `schemaVersion: 2`**：导出新增 `motion` 节点，供跨渲染器复用。
+- **`miniui-view` 新增 `Motion.kt`**：
+  - 提供无状态原语 `MiniTransitions`：`isEnabled(context)`（补齐 API 23–25 的 `ANIMATOR_DURATION_SCALE` 检测）、`interpolator()`（预设惰性缓存）、`settleDuration()`、`settle()`、`enterFadeSlide()`、`pushHorizontal()` / `popHorizontal()`（纯 `translationX`，避免全屏离屏 alpha 图层）、`swapContent()`、可选的 `attachPressScale()` 与 `cancelAndReset()`。
+  - 从 `MiniPic` 迁入零耦合帧合并器 `MiniDragFrame`（复用单个 `Runnable`）。
+- **弹窗窗口动画**：新增 `res/interpolator/mini_ease_{enter,exit}.xml`、`res/anim/mini_dialog_{card,fullscreen}_{enter,exit}.xml`（`shareInterpolator="true"`）与 `MiniUiDialogCardAnim` / `MiniUiDialogFullscreenAnim` 样式；由 WindowManager 合成器驱动，保证遮罩同步与 `dialog.dismiss()` 100% 同步（零 `WindowLeaked` 风险），并通过 JVM 测试校验 XML 与 `MiniTokens.Dark.motion` 一致。
+
+### 模板集成与 UI/UX 优化
+
+- **通用样板**：新增 `MiniAction`、`MiniPageScaffold` 及 `ui.column()`、`ui.scroll()`、`ui.scrollPage()`、`ui.actionPage()`、`ui.sectionHeader()`、`ui.textField()`、`ui.itemRow()`（支持 `leading`/`trailing` 插槽，原 `row()` 签名保持不变）。
+- **通用弹窗外壳 `ui.dialog()`**：抽离 `DialogSafeContainer`（补充系统栏/刘海 Insets 消费并保留 IME 避让）、遮罩与 `SOFT_INPUT_ADJUST_RESIZE` 配置，支持 `dismissOnClick = false` 异步校验场景；`confirm()` 改为复用同一构建逻辑并保持原有层级与防双击保护。
+- **`header()` 优化**：默认 `maxLines = 2` 与省略号截断，并新增可选 `onTitleClick` 参数（启用时自动挂载按压水波纹反馈与最小触控高度）。
+- **`textField()` 与浅色兼容**：采用与 `CARD` 弹窗取消按钮同阶的纯色底面与 `2dp` 焦点环，API 29+ 显式着色光标，并在 `consumer-check` 深色平台宿主下纳入 `MiniTokens.Light` 的输入/选择/弹窗覆盖验证。
+
+### 性能优化
+
+- 新增 `MiniUiPalette`：在 `MiniUi` 实例内缓存不可变 `ColorStateList` 与按基础字族映射的粗体 `Typeface`，在 `MiniSwitchRow`、`MiniSeekRow`、`MiniRadioGroup`、`MiniMediaCard`、`button()`、`row()` 等控件间复用。
+- 新增零绘制 `GapDrawable` 供 `ui.column()` 的 `SHOW_DIVIDER_MIDDLE` 复用，消除每项外边距对象与分隔绘制开销。
+- 优化 `MiniGradientDrawable.draw()`（原点无偏移时跳过 `canvas.save/translate/restore`）及 `MiniPage` 的 `SYSTEM_BAR_TYPES` 常量数组复用。
+
+### 演示与测试
+
+- `sample` 迁移至 `ui.column()`、`ui.sectionHeader()` 与 `MiniTransitions`（推入/滑出/轻滑入），设置页新增「页面转场动画」开关与「自定义输入弹窗」预览；`versionCode` 升至 `3`。
+- 扩充 `MiniTokensTest`（`schemaVersion: 2` 与动效边界校验）、新增 `MotionTest`（收尾时长与 XML 参数一致性）、`MotionInstrumentedTest` 及 `MiniUiInstrumentedTest` 模板/弹窗测试。
+
 ## 0.1.2 - 2026-12-28
 
 ### 弹窗重制

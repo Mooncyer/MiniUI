@@ -254,6 +254,7 @@ class MiniUiInstrumentedTest {
         var confirms = 0
         val dialog = darkUi.confirm("Delete", "Confirm action", "Delete", "Cancel", destructive = true) { confirms++ }
         val window = checkNotNull(dialog.window)
+        assertEquals(R.style.MiniUiDialogCardAnim, window.attributes.windowAnimations)
         assertTrue((window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0)
         assertEquals(0.72f, window.attributes.dimAmount, 0.01f)
         val outer = window.decorView.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
@@ -296,6 +297,7 @@ class MiniUiInstrumentedTest {
             style = MiniConfirmStyle.FULLSCREEN,
         ) { canceledConfirms++ }
         val fullWindow = checkNotNull(fullscreen.window)
+        assertEquals(R.style.MiniUiDialogFullscreenAnim, fullWindow.attributes.windowAnimations)
         assertEquals(0, fullWindow.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         assertEquals(MiniTokens.Dark.colors.background, (fullWindow.decorView.background as ColorDrawable).color)
         val fullOuter = fullWindow.decorView.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as MiniPage
@@ -308,6 +310,70 @@ class MiniUiInstrumentedTest {
         assertEquals(MiniTokens.Dark.colors.danger, fullConfirm.currentTextColor)
         assertTrue(fullCancel.performClick())
         assertEquals(0, canceledConfirms)
+    }
+
+    @Test fun templatesHeaderSlotRowTextFieldAndDialogWork() = onMain { base ->
+        val darkHostLightUi = MiniUi(configured(base, round = false), MiniTokens.Light)
+        val column = darkHostLightUi.column(4)
+        assertEquals(LinearLayout.SHOW_DIVIDER_MIDDLE, column.showDividers)
+        assertEquals(base.dp(4), checkNotNull(column.dividerDrawable).intrinsicHeight)
+
+        var titleClicks = 0
+        val scaffold = darkHostLightUi.scrollPage("Very long watch title", maxLines = 1, onTitleClick = { titleClicks++ })
+        val header = checkNotNull(scaffold.header) as LinearLayout
+        val headerTitle = header.getChildAt(0) as TextView
+        assertEquals(1, headerTitle.maxLines)
+        assertEquals(android.text.TextUtils.TruncateAt.END, headerTitle.ellipsize)
+        assertTrue(headerTitle.background is RippleDrawable)
+        assertTrue(headerTitle.performClick())
+        assertEquals(1, titleClicks)
+
+        val section = darkHostLightUi.sectionHeader("Appearance")
+        if (Build.VERSION.SDK_INT >= 28) assertTrue(section.isAccessibilityHeading)
+
+        var actionClicks = 0
+        val actionScaffold = darkHostLightUi.actionPage(
+            actions = listOf(
+                MiniAction("Rename", MiniButtonStyle.SECONDARY) { actionClicks++ },
+                MiniAction("Delete", MiniButtonStyle.DANGER) { actionClicks++ },
+            ),
+        )
+        assertNull(actionScaffold.header)
+        assertEquals(2, actionScaffold.body.childCount)
+
+        var slotClicks = 0
+        val badge = TextView(base).apply { text = "3" }
+        val item = darkHostLightUi.itemRow("Photos", "Today", leading = View(base), trailing = badge) { slotClicks++ } as LinearLayout
+        assertEquals(3, item.childCount)
+        assertEquals("Photos\nToday", item.contentDescription.toString())
+        assertTrue(item.performClick())
+        assertEquals(1, slotClicks)
+
+        val field = darkHostLightUi.textField("Hello", hint = "Name")
+        assertEquals("Hello", field.text.toString())
+        assertEquals(MiniTokens.Light.colors.onSurface, field.currentTextColor)
+        assertEquals(MiniTokens.Light.colors.muted, field.currentHintTextColor)
+        assertEquals(
+            compositeOver(MiniTokens.Light.colors.neutralRipple, MiniTokens.Light.colors.surface),
+            (field.background as GradientDrawable).color?.defaultColor,
+        )
+
+        var saveAttempts = 0
+        val inputDialog = darkHostLightUi.dialog(
+            title = "Rename",
+            content = field,
+            actions = listOf(
+                MiniAction("Save", MiniButtonStyle.PRIMARY, dismissOnClick = false) { saveAttempts++ },
+                MiniAction("Cancel", MiniButtonStyle.SECONDARY) {},
+            ),
+        )
+        val inputContent = ((checkNotNull(inputDialog.window).decorView
+            .findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup)
+            .getChildAt(0) as ScrollView).getChildAt(0) as LinearLayout
+        val saveButton = inputContent.getChildAt(2) as Button
+        assertTrue(saveButton.performClick())
+        assertTrue(saveButton.performClick())
+        assertEquals(2, saveAttempts)
     }
 
     @Test fun crownDispatcherHandlesModesFallbackAndSubPixels() = onMain { base ->

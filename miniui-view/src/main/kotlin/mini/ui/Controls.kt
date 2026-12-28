@@ -2,10 +2,8 @@ package mini.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Outline
-import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.os.Build
 import android.os.Bundle
@@ -23,16 +21,6 @@ import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 
-private fun checkColors(
-    tokens: MiniTokens,
-    checked: Int,
-    unchecked: Int,
-    disabled: Int = tokens.colors.outline,
-): ColorStateList = ColorStateList(
-    arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf(android.R.attr.state_checked), intArrayOf()),
-    intArrayOf(disabled, checked, unchecked),
-)
-
 @SuppressLint("UseSwitchCompatOrMaterialCode") // 两种宿主都可使用平台原生控件。
 class MiniSwitchRow internal constructor(
     context: Context,
@@ -40,6 +28,7 @@ class MiniSwitchRow internal constructor(
     title: CharSequence,
     checked: Boolean,
     onChange: (Boolean) -> Unit,
+    palette: MiniUiPalette = MiniUiPalette(tokens),
 ) : Switch(context) {
     private var handlingInput = false
     private var notifying = false
@@ -51,15 +40,15 @@ class MiniSwitchRow internal constructor(
         minimumHeight = context.dp(d.touchMin)
         minimumWidth = context.dp(d.touchMin)
         text = title
-        miniText(d.bodySp, c.onSurface)
-        setTextColor(stateColor(c.onSurface, c.muted))
+        miniText(d.bodySp, c.onSurface, palette = palette)
+        setTextColor(palette.onSurfaceState)
         gravity = Gravity.CENTER_VERTICAL or Gravity.START
         showText = false
         switchPadding = context.dp(d.spaceSm)
-        thumbTintList = checkColors(tokens, c.accent, c.muted, disabled = c.muted)
-        trackTintList = checkColors(tokens, c.outline, c.outline, disabled = c.outline)
+        thumbTintList = palette.switchThumbState
+        trackTintList = palette.switchTrackState
         backgroundTintList = null
-        background = interactionBackground(context, tokens)
+        background = interactionBackground(context, tokens, palette = palette)
         setPaddingRelative(context.dp(d.spaceMd), context.dp(d.spaceSm), context.dp(d.spaceMd), context.dp(d.spaceSm))
         isChecked = checked
         setOnCheckedChangeListener { _, value ->
@@ -91,6 +80,7 @@ class MiniSeekRow internal constructor(
     value: Int,
     private val valueText: (Int) -> CharSequence,
     onChange: (Int) -> Unit,
+    palette: MiniUiPalette = MiniUiPalette(tokens),
 ) : LinearLayout(context) {
     private val steps = seekSteps(range)
     private val seek = SeekBar(context)
@@ -112,11 +102,11 @@ class MiniSeekRow internal constructor(
             gravity = Gravity.CENTER_VERTICAL
             addView(TextView(context).apply {
                 text = this@MiniSeekRow.title
-                miniText(d.bodySp, c.onSurface, bold = true)
+                miniText(d.bodySp, c.onSurface, bold = true, palette = palette)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
             displayedValue.apply {
-                miniText(d.captionSp, c.accent, bold = true)
+                miniText(d.captionSp, c.accent, bold = true, palette = palette)
                 gravity = Gravity.END
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
@@ -130,12 +120,12 @@ class MiniSeekRow internal constructor(
             progress = value.coerceIn(range) - range.first
             minimumHeight = context.dp(d.touchMin)
             minimumWidth = context.dp(d.touchMin)
-            thumbTintList = stateColor(c.accent, c.muted)
-            progressTintList = stateColor(c.accent, c.outline)
-            progressBackgroundTintList = stateColor(c.outline, withAlpha(c.outline, 0x61))
+            thumbTintList = palette.seekThumbState
+            progressTintList = palette.seekProgressState
+            progressBackgroundTintList = palette.seekTrackState
             isEnabled = steps > 0
             backgroundTintList = null
-            background = interactionBackground(context, tokens, radiusDp = d.radius)
+            background = interactionBackground(context, tokens, radiusDp = d.radius, palette = palette)
             val padding = context.dp(d.spaceSm)
             setPaddingRelative(padding, padding, padding, padding)
             accessibilityDelegate = object : View.AccessibilityDelegate() {
@@ -207,6 +197,7 @@ class MiniRadioGroup internal constructor(
     options: List<CharSequence>,
     selectedIndex: Int,
     onChange: (Int) -> Unit,
+    palette: MiniUiPalette = MiniUiPalette(tokens),
 ) : RadioGroup(context) {
     private var programmatic = false
 
@@ -234,14 +225,14 @@ class MiniRadioGroup internal constructor(
             }.apply {
                 id = View.generateViewId()
                 text = label
-                miniText(d.bodySp, c.onSurface)
-                setTextColor(stateColor(c.onSurface, c.muted))
+                miniText(d.bodySp, c.onSurface, palette = palette)
+                setTextColor(palette.onSurfaceState)
                 minimumWidth = context.dp(d.touchMin)
                 minimumHeight = context.dp(d.touchMin)
                 buttonDrawable = InsetDrawable(checkNotNull(buttonDrawable), context.dp(d.spaceMd), 0, 0, 0)
-                buttonTintList = checkColors(tokens, c.accent, c.outline)
+                buttonTintList = palette.radioButtonState
                 backgroundTintList = null
-                background = interactionBackground(context, tokens)
+                background = interactionBackground(context, tokens, palette = palette)
                 setPaddingRelative(context.dp(d.spaceSm), context.dp(d.spaceSm), context.dp(d.spaceMd), context.dp(d.spaceSm))
                 compoundDrawablePadding = context.dp(d.spaceSm)
             }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
@@ -267,7 +258,11 @@ class MiniRadioGroup internal constructor(
 }
 
 /** 不解码或持有媒体数据的所有权；重新绑定会替换图像与旧回调。 */
-class MiniMediaCard internal constructor(context: Context, tokens: MiniTokens) : LinearLayout(context) {
+class MiniMediaCard internal constructor(
+    context: Context,
+    tokens: MiniTokens,
+    palette: MiniUiPalette = MiniUiPalette(tokens),
+) : LinearLayout(context) {
     private val cover = CoverView(context)
     private val caption = TextView(context)
     private var click: (() -> Unit)? = null
@@ -281,7 +276,7 @@ class MiniMediaCard internal constructor(context: Context, tokens: MiniTokens) :
         minimumHeight = context.dp(d.touchMin)
         val radius = context.dp(d.mediaRadius).toFloat()
         background = rounded(c.surface, radius)
-        foreground = interactionBackground(context, tokens, fill = Color.TRANSPARENT, radiusDp = d.mediaRadius)
+        foreground = interactionBackground(context, tokens, fill = Color.TRANSPARENT, radiusDp = d.mediaRadius, palette = palette)
         outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
                 outline.setRoundRect(0, 0, view.width, view.height, radius)
@@ -293,8 +288,8 @@ class MiniMediaCard internal constructor(context: Context, tokens: MiniTokens) :
         cover.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         addView(cover, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         caption.apply {
-            miniText(d.bodySp, c.onSurface, bold = true)
-            setTextColor(stateColor(c.onSurface, c.muted))
+            miniText(d.bodySp, c.onSurface, bold = true, palette = palette)
+            setTextColor(palette.onSurfaceState)
             isDuplicateParentStateEnabled = true
             ellipsize = TextUtils.TruncateAt.END
             maxLines = 2
@@ -308,7 +303,7 @@ class MiniMediaCard internal constructor(context: Context, tokens: MiniTokens) :
         isFocusable = false
     }
 
-    fun bind(title: CharSequence, image: Drawable? = null, onClick: (() -> Unit)? = null) {
+    fun bind(title: CharSequence, image: android.graphics.drawable.Drawable? = null, onClick: (() -> Unit)? = null) {
         caption.text = title
         contentDescription = title
         cover.setImageDrawable(image)

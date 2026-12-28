@@ -49,7 +49,21 @@ page.addView(ScrollView(this).apply { isFillViewport = true; addView(content) })
 setContentView(page)
 ```
 
-`MiniUi` 还提供图标按钮、带长按动作的列表行、带数值的离散滑块、单选组、可重复绑定封面卡、空态/加载/错误态、确认框。按钮图标必须提供本地化描述。`confirm()` 必须使用 Activity（或带窗口令牌的界面）Context，不可传入 Application Context，并对确认按钮做了防双击保护；默认 `MiniConfirmStyle.CARD` 采用无描边 `surface` 圆角卡片、WindowManager 系统遮罩（深色 `0.72f`、浅色 `0.50f`）、实色危险/确认按钮与升阶纯色取消按钮（由 `neutralRipple` 与 `surface` 合成）；备选 `MiniConfirmStyle.FULLSCREEN` 采用全屏不透明 `background` 确认页（复用 `MiniPage` 安全区与 Insets 处理），按钮样式与普通页面完全一致。`MiniPage` 重写 `onApplyWindowInsets()`，若宿主需监听输入法（IME）边距，可在自定义监听器内回调 `view.onApplyWindowInsets(insets)` 以保留安全区处理。
+`MiniUi` 还提供图标按钮、带长按动作的列表行、带前置/后置插槽的 `itemRow`、带数值的离散滑块、单选组、可重复绑定封面卡、无描边输入框 `textField`、分区标题 `sectionHeader`、空态/加载/错误态、通用弹窗 `dialog()` 与确认框 `confirm()`。`column()`、`scroll()`、`scrollPage()` 与 `actionPage()` 可直接替代宿主侧重复的行间距与脚手架样板；`header()` 默认最多两行并省略号截断，支持可选 `onTitleClick` 按压水波纹反馈（建议重要返回/退出操作同时提供明确的 `leadingAction` 图标）。
+
+按钮图标必须提供本地化描述。`dialog()` / `confirm()` 必须使用 Activity（或带窗口令牌的界面）Context，不可传入 Application Context，并内建圆屏安全区、系统栏/刘海 Insets（保留 IME 给 `SOFT_INPUT_ADJUST_RESIZE`）、窗口入退场动画（`MiniUiDialogCardAnim` / `MiniUiDialogFullscreenAnim`，由合成器驱动且保证 `dismiss()` 同步无 `WindowLeaked`）；默认 `MiniConfirmStyle.CARD` 采用无描边 `surface` 圆角卡片、WindowManager 系统遮罩（深色 `0.72f`、浅色 `0.50f`）与升阶纯色底取消按钮（由 `neutralRipple` 与 `surface` 合成）；备选 `MiniConfirmStyle.FULLSCREEN` 采用全屏不透明 `background` 确认页（复用 `MiniPage` 安全区与 Insets 处理），按钮样式与普通页面完全一致。`dialog()` 中若某个 `MiniAction` 设置 `dismissOnClick = false`，可在异步校验成功后由宿主手动调用 `dialog.dismiss()`。
+
+在深色 Activity 主题下渲染 `MiniTokens.Light` 时，`MiniUI` 已对 `Switch`、`RadioButton`、`SeekBar`、`ProgressBar` 与 `textField`（含 API 29+ 光标着色）显式指定语义色；若页面直接挂载于 `ui.page()` 内，请勿在滚动子视图上重复铺设不透明 `background` 色面，避免多余过度绘制。`MiniPage` 重写 `onApplyWindowInsets()`，若宿主需监听输入法（IME）边距，可在自定义监听器内回调 `view.onApplyWindowInsets(insets)` 以保留安全区处理。
+
+## 动效规范与原语
+
+`MiniTokens.motion` 统一收拢时长、偏移、缩放、透明度、弹窗遮罩系数与三次贝塞尔缓动曲线（`MiniEasing.Standard` / `Enter` / `Exit`）。`miniui-view` 的 `MiniTransitions` 仅操作合成层属性（`alpha`、`translationX/Y`、`scaleX/Y`），不触发 `requestLayout()`，并遵守以下红线：
+
+- **自动降级**：`MiniTransitions.isEnabled(context)` 在 API 26+ 使用 `ValueAnimator.areAnimatorsEnabled()`，在 API 23–25 读取 `Settings.Global.ANIMATOR_DURATION_SCALE != 0f`；关闭动画或位移 `< 0.5px` 时立即落位并同步执行 `onEnd`。
+- **整页转场避免离屏 alpha**：导航推进/返回优先使用 `pushHorizontal()` / `popHorizontal()`（纯 `translationX`）；`enterFadeSlide()` 适合单页轻量替换；`swapContent()` 用于状态切换淡入；`attachPressScale()` 为可选按压微缩放原语（默认不启用）。
+- **回收重置**：在 `RecyclerView.onViewRecycled` 或转场打断时调用 `MiniTransitions.cancelAndReset(view)` 清除挂起动画与偏移残留。
+- **跟手帧合并**：使用 `MiniDragFrame` 将高频触摸样本合并到 VSync 帧（复用单个 `Runnable`），并在视图销毁或分离时调用 `cancel()`。
+- **宿主迁移边界**：`MiniRead`（`mountPage()`、`renameDialog`、`scrollPage`/`addRow`）与 `MiniPic`（`animateSlideInFromX`/`animateReturnToAlbums`、`DragFrame`、`showMiniDialog`、`scrollPage`/`asRow`、可点击标题反馈）可迁入上述原语与模板；强绑定业务的 `PhotoView` 翻页动画、`MangaView` `OverScroller`、页面栈与缓存逻辑仍保留在宿主，仅消费 `MiniTokens.motion` 的时长与曲线。
 
 组件不拉取、解码或缓存封面，在 `RecyclerView.ViewHolder` 中创建一次封面卡，绑定时更新图像、标题和回调，回收时按宿主图像管线取消旧请求（完整可编译示例见 [MediaListHost.kt](../consumer-check/src/material/kotlin/mini/ui/consumercheck/MediaListHost.kt)）：
 
@@ -100,4 +114,4 @@ OWW211 的表冠底层上报 `REL_WHEEL`，需在 Activity 默认分派前读取
 
 ## 适配新渲染器
 
-生成的 JSON 使用 `schemaVersion: 1` 与 `#AARRGGBB` 字符串，尺寸按 `dimensionsDp`、`textSp`、`safeMarginPercent` 分组。冰蓝渐变是 CSS 顺时针角度，两端偏移为 0 和 1。Flutter、Compose 等可直接映射语义色和尺寸，不复制 Android View 源码；保留按下、焦点、选中和禁用状态的行为，以平台原生实现触控与无障碍。设计参考：[Wear OS 色彩角色](https://developer.android.com/design/ui/wear/guides/styles/color/roles-tokens?hl=zh-cn)和[触控目标](https://developer.android.com/design/ui/wear/guides/m2-5/components/buttons?hl=zh-cn)。
+自 `0.1.3-Beta` 起，生成的 JSON 使用 `schemaVersion: 2` 与 `#AARRGGBB` 字符串，尺寸按 `dimensionsDp`、`textSp`、`safeMarginPercent` 分组，动效契约位于 `motion`（包含 `durationsMs`、`offsetsDp`、`alpha`、`scale`、`dialogDim` 与 `easings`）。冰蓝渐变是 CSS 顺时针角度，两端偏移为 0 和 1。Flutter、Compose 等可直接映射语义色、尺寸和动效曲线，不复制 Android View 源码；保留按下、焦点、选中和禁用状态的行为，以平台原生实现触控与无障碍。设计参考：[Wear OS 色彩角色](https://developer.android.com/design/ui/wear/guides/styles/color/roles-tokens?hl=zh-cn)和[触控目标](https://developer.android.com/design/ui/wear/guides/m2-5/components/buttons?hl=zh-cn)。

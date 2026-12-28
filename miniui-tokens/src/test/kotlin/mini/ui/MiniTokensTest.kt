@@ -79,11 +79,32 @@ class MiniTokensTest {
     @Test(expected = IllegalArgumentException::class)
     fun dimensionsRejectNegativeSpacing() { MiniDimensions(spaceSm = -1) }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun easingRejectsOutOfRangeX() { MiniEasing(1.1f, 0f, 0.5f, 1f) }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun easingRejectsNanControlPoint() { MiniEasing(0.2f, Float.NaN, 0f, 1f) }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun motionRejectsNegativeDuration() { MiniMotion(pageExitMs = -1) }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun motionRejectsInvalidAlpha() { MiniMotion(enterStartAlpha = 1.2f) }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun motionRejectsZeroScale() { MiniMotion(dialogEnterScale = 0f) }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun motionRejectsExcessivePressScale() { MiniMotion(pressScale = 1.05f) }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun motionRejectsInvalidDim() { MiniMotion(dialogDimLight = -0.1f) }
+
     @Test fun exportedSchemaIsValidJsonWithStableRolesAndUnits() {
         val raw = TokenExport.render()
         @Suppress("UNCHECKED_CAST")
         val root = StrictJsonParser(raw).parse() as Map<String, Any?>
-        assertEquals(1.0, root["schemaVersion"])
+        assertEquals(2.0, root["schemaVersion"])
         assertEquals("#AARRGGBB", root["colorFormat"])
         val hexPattern = Regex("^#[0-9A-F]{8}$")
         val expectedRoles = setOf(
@@ -107,6 +128,38 @@ class MiniTokensTest {
         @Suppress("UNCHECKED_CAST")
         val safe = root["safeMarginPercent"] as Map<String, Any?>
         assertEquals(14.0, safe["roundHorizontal"])
+        @Suppress("UNCHECKED_CAST")
+        val motion = root["motion"] as Map<String, Any?>
+        @Suppress("UNCHECKED_CAST")
+        val durations = motion["durationsMs"] as Map<String, Any?>
+        assertEquals(200.0, durations["pageEnter"])
+        assertEquals(155.0, durations["pageExit"])
+        assertEquals(45.0, durations["minSettle"])
+        assertEquals(160.0, durations["dialogEnter"])
+        assertEquals(120.0, durations["dialogExit"])
+        assertEquals(140.0, durations["stateFade"])
+        @Suppress("UNCHECKED_CAST")
+        val offsets = motion["offsetsDp"] as Map<String, Any?>
+        assertEquals(8.0, offsets["enter"])
+        @Suppress("UNCHECKED_CAST")
+        val alpha = motion["alpha"] as Map<String, Any?>
+        assertEquals(0.92, alpha["enterStart"] as Double, 0.0001)
+        @Suppress("UNCHECKED_CAST")
+        val scale = motion["scale"] as Map<String, Any?>
+        assertEquals(0.95, scale["dialogEnter"] as Double, 0.0001)
+        assertEquals(0.97, scale["press"] as Double, 0.0001)
+        @Suppress("UNCHECKED_CAST")
+        val dialogDim = motion["dialogDim"] as Map<String, Any?>
+        assertEquals(0.72, dialogDim["dark"] as Double, 0.0001)
+        assertEquals(0.50, dialogDim["light"] as Double, 0.0001)
+        @Suppress("UNCHECKED_CAST")
+        val easings = motion["easings"] as Map<String, Any?>
+        assertEquals(setOf("standard", "enter", "exit"), easings.keys)
+        for (name in listOf("standard", "enter", "exit")) {
+            @Suppress("UNCHECKED_CAST")
+            val curve = easings[name] as Map<String, Any?>
+            assertEquals(setOf("x1", "y1", "x2", "y2"), curve.keys)
+        }
         @Suppress("UNCHECKED_CAST")
         val gradients = root["primaryGradient"] as Map<String, Any?>
         assertNull(gradients["light"])

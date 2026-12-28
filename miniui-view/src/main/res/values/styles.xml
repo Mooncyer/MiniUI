@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="MiniUiDialogCardAnim">
+        <item name="android:windowEnterAnimation">@anim/mini_dialog_card_enter</item>
+        <item name="android:windowExitAnimation">@anim/mini_dialog_card_exit</item>
+    </style>
+
+    <style name="MiniUiDialogFullscreenAnim">
+        <item name="android:windowEnterAnimation">@anim/mini_dialog_fullscreen_enter</item>
+        <item name="android:windowExitAnimation">@anim/mini_dialog_fullscreen_exit</item>
+    </style>
+</resources>

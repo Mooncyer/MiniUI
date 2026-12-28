@@ -52,11 +52,71 @@ data class MiniDimensions(
     }
 }
 
+/** 三次贝塞尔缓动控制点（对应 CSS `cubic-bezier(x1, y1, x2, y2)`）。 */
+data class MiniEasing(val x1: Float, val y1: Float, val x2: Float, val y2: Float) {
+    init {
+        require(x1.isFinite() && y1.isFinite() && x2.isFinite() && y2.isFinite()) {
+            "Easing control points must be finite"
+        }
+        require(x1 in 0f..1f && x2 in 0f..1f) { "Easing x1 and x2 must be in 0..1" }
+    }
+
+    companion object {
+        val Standard = MiniEasing(0.2f, 0f, 0f, 1f)
+        val Enter = MiniEasing(0.05f, 0.7f, 0.1f, 1f)
+        val Exit = MiniEasing(0.3f, 0f, 0.8f, 0.15f)
+    }
+}
+
+/** 手表短促交互的动效语义契约；各渲染器按原生机制映射。 */
+data class MiniMotion(
+    val pageEnterMs: Int = 200,
+    val pageExitMs: Int = 155,
+    val minSettleMs: Int = 45,
+    val dialogEnterMs: Int = 160,
+    val dialogExitMs: Int = 120,
+    val stateFadeMs: Int = 140,
+    val pressMs: Int = 90,
+    val releaseMs: Int = 120,
+    val enterOffsetDp: Int = 8,
+    val enterStartAlpha: Float = 0.92f,
+    val dialogEnterScale: Float = 0.95f,
+    val pressScale: Float = 0.97f,
+    val dialogDimDark: Float = 0.72f,
+    val dialogDimLight: Float = 0.50f,
+    val enterEasing: MiniEasing = MiniEasing.Enter,
+    val exitEasing: MiniEasing = MiniEasing.Exit,
+    val standardEasing: MiniEasing = MiniEasing.Standard,
+) {
+    init {
+        require(
+            pageEnterMs >= 0 && pageExitMs >= 0 && minSettleMs >= 0 &&
+                dialogEnterMs >= 0 && dialogExitMs >= 0 && stateFadeMs >= 0 &&
+                pressMs >= 0 && releaseMs >= 0
+        ) { "Motion durations must be non-negative" }
+        require(enterOffsetDp >= 0) { "enterOffsetDp must be non-negative" }
+        require(enterStartAlpha.isFinite() && enterStartAlpha in 0f..1f) {
+            "enterStartAlpha must be in 0..1"
+        }
+        require(dialogEnterScale.isFinite() && dialogEnterScale > 0f && dialogEnterScale <= 1f) {
+            "dialogEnterScale must be in (0, 1]"
+        }
+        require(pressScale.isFinite() && pressScale > 0f && pressScale <= 1f) {
+            "pressScale must be in (0, 1]"
+        }
+        require(dialogDimDark.isFinite() && dialogDimDark in 0f..1f &&
+            dialogDimLight.isFinite() && dialogDimLight in 0f..1f) {
+            "Dialog dim amounts must be in 0..1"
+        }
+    }
+}
+
 data class MiniTokens(
     val colors: MiniColors,
     val dimensions: MiniDimensions = MiniDimensions(),
     val isDark: Boolean,
     val gradient: MiniGradient? = null,
+    val motion: MiniMotion = MiniMotion(),
 ) {
     companion object {
         val Dark = MiniTokens(

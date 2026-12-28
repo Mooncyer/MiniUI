@@ -25,10 +25,47 @@ import kotlin.math.sin
 
 internal fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 
-internal fun TextView.miniText(sizeSp: Int, color: Int, bold: Boolean = false) {
+/** 在单个 [MiniUi] 实例内缓存不可变 [ColorStateList] 与粗体 [Typeface]，降低重复构建列表/页面时的分配开销。 */
+internal class MiniUiPalette(tokens: MiniTokens) {
+    private val c = tokens.colors
+    private val boldTypefaces = HashMap<Typeface?, Typeface>(2)
+
+    val onSurfaceState: ColorStateList by lazy { stateColor(c.onSurface, c.muted) }
+    val onAccentState: ColorStateList by lazy { stateColor(c.onAccent, c.muted) }
+    val dangerState: ColorStateList by lazy { stateColor(c.danger, c.muted) }
+    val primaryFillState: ColorStateList by lazy { stateColor(c.accent, c.surface) }
+    val primaryRippleState: ColorStateList by lazy { stateColor(c.pressOverlay, Color.TRANSPARENT) }
+    val neutralRippleState: ColorStateList by lazy { stateColor(c.neutralRipple, Color.TRANSPARENT) }
+    val focusNormalState: ColorStateList by lazy { focusStrokeState(c.focus) }
+    val focusPrimaryState: ColorStateList by lazy { focusStrokeState(c.onAccent) }
+    val switchThumbState: ColorStateList by lazy { checkColors(c.accent, c.muted, disabled = c.muted) }
+    val switchTrackState: ColorStateList by lazy { checkColors(c.outline, c.outline, disabled = c.outline) }
+    val radioButtonState: ColorStateList by lazy { checkColors(c.accent, c.outline, disabled = c.outline) }
+    val seekThumbState: ColorStateList by lazy { stateColor(c.accent, c.muted) }
+    val seekProgressState: ColorStateList by lazy { stateColor(c.accent, c.outline) }
+    val seekTrackState: ColorStateList by lazy { stateColor(c.outline, withAlpha(c.outline, 0x61)) }
+    val accentColorState: ColorStateList by lazy { ColorStateList.valueOf(c.accent) }
+
+    fun boldOf(base: Typeface?): Typeface =
+        boldTypefaces[base] ?: Typeface.create(base, Typeface.BOLD).also { boldTypefaces[base] = it }
+
+    private fun checkColors(checked: Int, unchecked: Int, disabled: Int): ColorStateList = ColorStateList(
+        arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf(android.R.attr.state_checked), intArrayOf()),
+        intArrayOf(disabled, checked, unchecked),
+    )
+
+    private fun focusStrokeState(focusColor: Int): ColorStateList = ColorStateList(
+        arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf(android.R.attr.state_focused), intArrayOf()),
+        intArrayOf(Color.TRANSPARENT, focusColor, Color.TRANSPARENT),
+    )
+}
+
+internal fun TextView.miniText(sizeSp: Int, color: Int, bold: Boolean = false, palette: MiniUiPalette? = null) {
     setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp.toFloat())
     setTextColor(color)
-    if (bold) setTypeface(typeface, Typeface.BOLD)
+    if (bold) {
+        typeface = palette?.boldOf(typeface) ?: Typeface.create(typeface, Typeface.BOLD)
+    }
     letterSpacing = 0f
 }
 
@@ -50,22 +87,33 @@ internal fun interactionBackground(
     radiusDp: Int = tokens.dimensions.radius,
     primary: Boolean = false,
     gradient: MiniGradient? = null,
+    palette: MiniUiPalette? = null,
 ): RippleDrawable {
     val colors = tokens.colors
     val radius = context.dp(radiusDp).toFloat()
     val focusStroke = context.dp(2).coerceAtLeast(1)
     val focusColor = if (primary) colors.onAccent else colors.focus
     val disabledFill = if (primary) colors.surface else fill
+    val focusState = when {
+        palette != null && primary -> palette.focusPrimaryState
+        palette != null -> palette.focusNormalState
+        else -> ColorStateList(
+            arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf(android.R.attr.state_focused), intArrayOf()),
+            intArrayOf(Color.TRANSPARENT, focusColor, Color.TRANSPARENT),
+        )
+    }
     val content = if (gradient == null) {
         // 将纯色填充与焦点描边状态交给绘制它们的 Drawable，
         // 避免嵌套选择器还需从初始空状态切换。
         GradientDrawable().apply {
             cornerRadius = radius
-            setColor(stateColor(fill, disabledFill))
-            setStroke(focusStroke, ColorStateList(
-                arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf(android.R.attr.state_focused), intArrayOf()),
-                intArrayOf(Color.TRANSPARENT, focusColor, Color.TRANSPARENT),
-            ))
+            when {
+                fill == Color.TRANSPARENT && disabledFill == Color.TRANSPARENT -> setColor(Color.TRANSPARENT)
+                palette != null && primary && fill == colors.accent -> setColor(palette.primaryFillState)
+                fill == disabledFill -> setColor(fill)
+                else -> setColor(stateColor(fill, disabledFill))
+            }
+            setStroke(focusStroke, focusState)
         }
     } else {
         StateListDrawable().apply {
@@ -74,9 +122,13 @@ internal fun interactionBackground(
             addState(intArrayOf(), MiniGradientDrawable(gradient, radius, 0, 0))
         }
     }
-    val ripple = if (primary) colors.pressOverlay else colors.neutralRipple
+    val rippleState = when {
+        palette != null && primary -> palette.primaryRippleState
+        palette != null -> palette.neutralRippleState
+        else -> stateColor(if (primary) colors.pressOverlay else colors.neutralRipple, Color.TRANSPARENT)
+    }
     // 在 View 同步 Drawable 状态和应用主题着色之前，先将各图层与其共享状态分离。
-    return RippleDrawable(stateColor(ripple, Color.TRANSPARENT), content, rounded(Color.WHITE, radius)).apply { mutate() }
+    return RippleDrawable(rippleState, content, rounded(Color.WHITE, radius)).apply { mutate() }
 }
 
 internal fun withAlpha(argb: Int, alpha: Int): Int =
@@ -90,6 +142,18 @@ internal fun compositeOver(overlay: Int, background: Int): Int {
     val g = (Color.green(background) * inv + Color.green(overlay) * alpha).roundToInt().coerceIn(0, 255)
     val b = (Color.blue(background) * inv + Color.blue(overlay) * alpha).roundToInt().coerceIn(0, 255)
     return Color.rgb(r, g, b)
+}
+
+/** 零绘制间距占位符，供 `LinearLayout.SHOW_DIVIDER_MIDDLE` 复用，避免每项分配边距对象或触发绘制。 */
+internal class GapDrawable(private val size: Int) : Drawable() {
+    override fun draw(canvas: Canvas) = Unit
+    override fun getIntrinsicWidth(): Int = size
+    override fun getIntrinsicHeight(): Int = size
+    override fun setAlpha(alpha: Int) = Unit
+    override fun setColorFilter(colorFilter: ColorFilter?) = Unit
+
+    @Deprecated("Deprecated in Android")
+    override fun getOpacity(): Int = PixelFormat.TRANSPARENT
 }
 
 internal data class GradientLine(val x0: Float, val y0: Float, val x1: Float, val y1: Float)
@@ -143,10 +207,14 @@ internal class MiniGradientDrawable(
     }
 
     override fun draw(canvas: Canvas) {
-        canvas.save()
-        canvas.translate(box.left, box.top)
-        canvas.drawRoundRect(0f, 0f, box.width(), box.height(), radius, radius, fill)
-        canvas.restore()
+        if (box.left == 0f && box.top == 0f) {
+            canvas.drawRoundRect(0f, 0f, box.right, box.bottom, radius, radius, fill)
+        } else {
+            canvas.save()
+            canvas.translate(box.left, box.top)
+            canvas.drawRoundRect(0f, 0f, box.width(), box.height(), radius, radius, fill)
+            canvas.restore()
+        }
         stroke?.let {
             val strokeRadius = (radius - strokeWidth / 2f).coerceAtLeast(0f)
             canvas.drawRoundRect(strokeBox, strokeRadius, strokeRadius, it)
