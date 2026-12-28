@@ -26,7 +26,7 @@ dependencies { implementation 'mini.ui:miniui-view:0.1.2' }
 | [`miniui-view/`](miniui-view/) | Android 原生控件、安全区及可选表冠输入 |
 | [`sample/`](sample/) | 独立手表演示，包含相册、笔记和设置 |
 | [`consumer-check/`](consumer-check/) | 独立构建，验证平台主题和 Material3 + RecyclerView 宿主从 Maven 接入（含 Debug 与 R8 Release） |
-| [`docs/`](docs/) | 设计指南、验收数据、真机截图及[版本记录](docs/releases/v0.1.1.md) |
+| [`docs/`](docs/) | 设计指南、验收数据、真机截图及[版本记录](docs/releases/v0.1.2.md) |
 | [`tools/`](tools/) | 真机性能复测、Maven 打包脚本及其单元测试 |
 
 ## 从源码构建
