@@ -97,6 +97,46 @@ class MotionInstrumentedTest {
         assertEquals(1f, third.alpha, 0f)
     }
 
+    @Test fun pushAndPopCleanStaleChildrenAndMaintainZOrder() = onMain { context ->
+        val instantTokens = MiniTokens.Dark.copy(
+            motion = MiniMotion(pageEnterMs = 0, pageExitMs = 0, stateFadeMs = 0, minSettleMs = 0),
+        )
+        val container = FrameLayout(context)
+        val stale = View(context).apply {
+            alpha = 0.5f
+            translationX = 42f
+        }
+        val first = View(context)
+        val second = View(context)
+
+        // pushHorizontal: newView 已挂载在下层，且存在残留第三视图。
+        container.addView(stale)
+        container.addView(second)
+        container.addView(first)
+        var pushed = false
+        MiniTransitions.pushHorizontal(container, first, second, instantTokens) { pushed = true }
+        assertTrue(pushed)
+        assertEquals(1, container.childCount)
+        assertSame(second, container.getChildAt(0))
+        assertEquals(1f, stale.alpha, 0f)
+        assertEquals(0f, stale.translationX, 0f)
+
+        // popHorizontal: incoming 已挂载在上层，且存在残留第三视图。
+        container.removeAllViews()
+        stale.alpha = 0.3f
+        stale.translationX = -24f
+        container.addView(stale)
+        container.addView(second)
+        container.addView(first)
+        var popped = false
+        MiniTransitions.popHorizontal(container, second, first, tokens = instantTokens) { popped = true }
+        assertTrue(popped)
+        assertEquals(1, container.childCount)
+        assertSame(first, container.getChildAt(0))
+        assertEquals(1f, stale.alpha, 0f)
+        assertEquals(0f, stale.translationX, 0f)
+    }
+
     private fun onMain(block: (Context) -> Unit) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         var failure: Throwable? = null

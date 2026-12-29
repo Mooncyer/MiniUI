@@ -128,13 +128,16 @@ object MiniTransitions {
         newView.animate().cancel()
         newView.alpha = 1f
         newView.translationY = 0f
+        cleanupExtraChildren(container, outgoing, newView)
         if (newView.parent !== container) {
             (newView.parent as? ViewGroup)?.removeView(newView)
             container.addView(newView, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        } else if (container.childCount > 0 && container.getChildAt(container.childCount - 1) !== newView) {
+            newView.bringToFront()
         }
         if (!isEnabled(container.context) || motion.pageEnterMs <= 0) {
             outgoing?.let {
-                container.removeView(it)
+                if (it.parent === container) container.removeView(it)
                 it.translationX = 0f
             }
             newView.translationX = 0f
@@ -155,6 +158,7 @@ object MiniTransitions {
         }
         settle(newView, horizontal = true, target = 0f, durationMs = duration, interpolator = easing) {
             outgoing?.let {
+                it.animate().cancel()
                 if (it.parent === container) container.removeView(it)
                 it.translationX = 0f
             }
@@ -180,12 +184,15 @@ object MiniTransitions {
         oldView.animate().cancel()
         incoming?.animate()?.cancel()
         val progress = maxOf(dragOffsetX, oldView.translationX).coerceIn(0f, width)
+        cleanupExtraChildren(container, oldView, incoming)
         if (incoming != null) {
             incoming.alpha = 1f
             incoming.translationY = 0f
             if (incoming.parent !== container) {
                 (incoming.parent as? ViewGroup)?.removeView(incoming)
                 container.addView(incoming, 0, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            } else if (oldView.parent === container && container.indexOfChild(incoming) > container.indexOfChild(oldView)) {
+                oldView.bringToFront()
             }
         }
         if (!isEnabled(container.context) || motion.pageExitMs <= 0) {
@@ -201,7 +208,8 @@ object MiniTransitions {
             fullMs = motion.pageExitMs.toLong(),
             minMs = motion.minSettleMs.toLong(),
         )
-        val easing = interpolator(motion.exitEasing)
+        // 使用 standardEasing 而非加速型 exitEasing，避免返回时起步停滞与末端撞停。
+        val easing = interpolator(motion.standardEasing)
         oldView.translationX = progress
         if (incoming != null) {
             incoming.translationX = -width + progress
@@ -247,7 +255,7 @@ object MiniTransitions {
             old.animate()
                 .alpha(0f)
                 .setDuration(duration)
-                .setInterpolator(interpolator(motion.exitEasing))
+                .setInterpolator(interpolator(motion.standardEasing))
                 .withEndAction {
                     if (old.parent === container) container.removeView(old)
                     old.alpha = 1f
@@ -302,6 +310,16 @@ object MiniTransitions {
         view.translationY = 0f
         view.scaleX = 1f
         view.scaleY = 1f
+    }
+
+    private fun cleanupExtraChildren(container: ViewGroup, keepFirst: View?, keepSecond: View?) {
+        for (i in container.childCount - 1 downTo 0) {
+            val child = container.getChildAt(i)
+            if (child !== keepFirst && child !== keepSecond) {
+                cancelAndReset(child)
+                container.removeViewAt(i)
+            }
+        }
     }
 
     private fun pathInterpolator(easing: MiniEasing): Interpolator =

@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
     private enum class Page { GALLERY, DIRECTORY, SETTINGS, COVER, NOTE }
-    private enum class Transition { NONE, PUSH, POP, FADE }
+    private enum class Transition { NONE, PUSH, POP, FADE, FADE_PREV }
 
     private val positions = IntArray(Page.entries.size)
     private val preferences by lazy { getSharedPreferences("sample_ui", MODE_PRIVATE) }
@@ -243,13 +243,13 @@ class MainActivity : Activity() {
                     rootContainer.addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                 }
             }
-            Transition.FADE -> {
+            Transition.FADE, Transition.FADE_PREV -> {
                 for (i in 0 until rootContainer.childCount) {
                     MiniTransitions.cancelAndReset(rootContainer.getChildAt(i))
                 }
                 rootContainer.removeAllViews()
                 rootContainer.addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-                MiniTransitions.enterFadeSlide(root, tokens)
+                MiniTransitions.enterFadeSlide(root, tokens, fromRight = effectiveTransition == Transition.FADE)
             }
         }
         updateSystemBarAppearance()
@@ -513,7 +513,7 @@ class MainActivity : Activity() {
     private fun moveAlbum(delta: Int) {
         activeIndex = (activeIndex + delta).coerceIn(fixtures.indices)
         positions[Page.COVER.ordinal] = 0
-        render(Transition.FADE)
+        render(if (delta < 0) Transition.FADE_PREV else Transition.FADE)
     }
 
     private fun buildNote(body: LinearLayout) {

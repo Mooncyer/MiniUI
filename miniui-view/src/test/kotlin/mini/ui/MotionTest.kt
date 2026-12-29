@@ -28,8 +28,17 @@ class MotionTest {
         assertEquals(m.dialogEnterScale, readAttrFloat(File(resDir, "anim/mini_dialog_card_enter.xml"), "android:fromYScale"), 0.0001f)
         assertEquals(m.dialogEnterScale, readAttrFloat(File(resDir, "anim/mini_dialog_card_exit.xml"), "android:toXScale"), 0.0001f)
         assertEquals(m.dialogEnterScale, readAttrFloat(File(resDir, "anim/mini_dialog_card_exit.xml"), "android:toYScale"), 0.0001f)
+        assertEasingMatches(File(resDir, "interpolator/mini_ease_standard.xml"), m.standardEasing)
         assertEasingMatches(File(resDir, "interpolator/mini_ease_enter.xml"), m.enterEasing)
         assertEasingMatches(File(resDir, "interpolator/mini_ease_exit.xml"), m.exitEasing)
+        assertEquals(
+            "@interpolator/mini_ease_standard",
+            readAttr(File(resDir, "anim/mini_dialog_fullscreen_exit.xml"), "android:interpolator"),
+        )
+        assertEquals(
+            "@interpolator/mini_ease_exit",
+            readAttr(File(resDir, "anim/mini_dialog_card_exit.xml"), "android:interpolator"),
+        )
     }
 
     private fun assertEasingMatches(file: File, expected: MiniEasing) {

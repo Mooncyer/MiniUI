@@ -59,6 +59,7 @@ setContentView(scaffold.page)
 
 - **自动降级**：`MiniTransitions.isEnabled(context)` 在 API 26+ 使用 `ValueAnimator.areAnimatorsEnabled()`，在 API 23–25 读取 `Settings.Global.ANIMATOR_DURATION_SCALE != 0f`；关闭动画或位移 `< 0.5px` 时立即落位并同步执行 `onEnd`。
 - **整页转场避免离屏 alpha**：导航推进/返回优先使用 `pushHorizontal()` / `popHorizontal()`（纯 `translationX`）；`enterFadeSlide()` 适合单页轻量替换；`swapContent()` 用于状态切换淡入；`attachPressScale()` 为可选按压微缩放原语（默认不启用）。
+- **缓动语义边界**：`enterEasing` 用于页面推入与轻量进场；`standardEasing` 用于 `popHorizontal()` 双页返回、`swapContent()` 淡出与淡入，以及带位移的全屏弹窗退场（`mini_dialog_fullscreen_exit.xml`）；`exitEasing`（加速曲线）仅保留给纯缩小/淡出消失的浮层（如 `mini_dialog_card_exit.xml`），避免双页返回或位移动画出现起步停滞与末端撞停。
 - **回收重置**：在 `RecyclerView.onViewRecycled` 或转场打断时调用 `MiniTransitions.cancelAndReset(view)` 清除挂起动画与偏移残留。
 - **跟手帧合并**：使用 `MiniDragFrame` 将高频触摸样本合并到 VSync 帧（复用单个 `Runnable`），并在视图销毁或分离时调用 `cancel()`。
 - **宿主迁移边界**：`MiniRead`（`mountPage()`、`renameDialog`、`scrollPage`/`addRow`）与 `MiniPic`（`animateSlideInFromX`/`animateReturnToAlbums`、`DragFrame`、`showMiniDialog`、`scrollPage`/`asRow`、可点击标题反馈）可迁入上述原语与模板；强绑定业务的 `PhotoView` 翻页动画、`MangaView` `OverScroller`、页面栈与缓存逻辑仍保留在宿主，仅消费 `MiniTokens.motion` 的时长与曲线。
