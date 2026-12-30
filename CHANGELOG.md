@@ -1,5 +1,25 @@
 # 变更记录
 
+## 0.2.0 - 2026-12-30
+
+> `0.2.0-Beta` 演示包已通过人工审查验收，正式版仅移除 `-Beta` 后缀并同步文档与发布说明。
+
+### 动效修复与语义收口
+
+- **修正退场与切换缓动曲线**：将 `MiniTransitions.popHorizontal()`（双页水平返回）、`swapContent()` 旧视图淡出及带位移的全屏弹窗退场（`mini_dialog_fullscreen_exit.xml`）由加速型 `exitEasing` / `mini_ease_exit` 改为 `standardEasing` / 新增的 `mini_ease_standard.xml`（`0.2, 0.0, 0.0, 1.0`），消除“起步停滞、末端加速撞停”的反直觉倒放观感。纯缩小/淡出消失的卡片弹窗（`mini_dialog_card_exit.xml`）继续保留 `exitEasing` / `mini_ease_exit`。
+- **保持 Token 与 Schema 完全兼容**：未修改 `MiniTokens`、`MiniMotion`、`TokenExport` 及 `miniui-tokens.json`（仍为 `schemaVersion: 2`），零新增公开 API。
+
+### 健壮性与演示修复
+
+- **加固水平转场打断与 Z 序**：在 `Motion.kt` 新增 `cleanupExtraChildren()`，`pushHorizontal()` 与 `popHorizontal()` 在连续打断转场时自动取消并重置残留的第三子视图、确保目标页与返回页层级正确（含零时长/禁用分支），并在 `pushHorizontal()` 收尾移除旧视图前显式 `cancel()` 并检查 `parent === container`。
+- **修复 `sample` 封面切换方向**：`MainActivity.Transition` 新增 `FADE_PREV`，`moveAlbum(-1)` 向左切换上一个封面时传入 `fromRight = false`；`sample` `versionCode` 升至 `4`。
+
+### 文档与测试
+
+- `MotionTest`：补充 `mini_ease_standard.xml` 与 `MiniTokens.Dark.motion.standardEasing` 一致性校验，以及全屏/卡片弹窗退场插值器引用断言。
+- `MotionInstrumentedTest`：新增 `pushAndPopCleanStaleChildrenAndMaintainZOrder()` 验证残留视图清理复位与 Z 序修正。
+- `docs/design-and-integration.md`：补充 `enterEasing`、`standardEasing`、`exitEasing` 的使用边界说明。
+
 ## 0.1.3 - 2026-12-28
 
 > `0.1.3-Beta` 演示包已通过人工审查验收，正式版仅移除 `-Beta` 后缀并同步文档与发布说明。

@@ -12,7 +12,7 @@ MiniUI is a native Android View component library written in Kotlin for smartwat
 
 - **Semantic Tokens (`schemaVersion: 2`)**: Pure Kotlin tokens for dark/light colors, spacing, corner radii, typography, round-screen safe margins, layout breakpoints, and (since `0.1.3`) motion specs (`MiniMotion` / `MiniEasing`), exported to `miniui-tokens.json` for cross-renderer use.
 - **Zero-Stroke Dialogs & Templates**: `0.1.2` replaced bordered dialogs with flat `surface` cards (`CARD`) + compositor dim (`0.72f` dark / `0.50f` light) and a `FULLSCREEN` confirmation style; `0.1.3` extracts `ui.dialog()`, `ui.textField()`, `ui.column()`, `ui.scroll()`, `ui.scrollPage()`, `ui.actionPage()`, `ui.sectionHeader()`, and slotted `ui.itemRow()` to unify safe insets, IME resize behavior, and reduce host boilerplate.
-- **Lightweight Motion System**: `0.1.3` adds stateless `MiniTransitions` primitives (API 23–25 animator-scale check, cached `PathInterpolator` presets, pure-`translationX` horizontal push/pop, content crossfade, opt-in press scale, and `cancelAndReset()`), `MiniDragFrame` touch coalescing, and compositor-driven dialog window animations that keep `dialog.dismiss()` synchronous.
+- **Lightweight Motion System**: `0.1.3` adds stateless `MiniTransitions` primitives (API 23–25 animator-scale check, cached `PathInterpolator` presets, pure-`translationX` horizontal push/pop, content crossfade, opt-in press scale, and `cancelAndReset()`), `MiniDragFrame` touch coalescing, and compositor-driven dialog window animations that keep `dialog.dismiss()` synchronous; `0.2.0` fixes exit easing semantics (`standardEasing` / `mini_ease_standard.xml`) for `popHorizontal()`, `swapContent()` fade-out, and fullscreen dialog exit, and hardens interrupted-transition Z-order and stale-view cleanup.
 - **UI/UX & Performance Baseline**: `header()` defaults to 2-line ellipsis truncation and supports optional `onTitleClick` ripple feedback; `MiniUiPalette` caches immutable `ColorStateList`s and bold `Typeface`s alongside zero-draw `GapDrawable` dividers, `MiniGradientDrawable` origin fast-path, and hoisted insets constants; `MiniTokens.Light` renders safely inside dark platform host themes.
 - **Optional Crown Input**: `CrownDispatcher` provides `STANDARD` (API 26+ rotary encoder) and `OPPO` modes (`REL_WHEEL` fallback for OPPO Watch).
 
@@ -21,7 +21,7 @@ MiniUI is a native Android View component library written in Kotlin for smartwat
 Download the Maven archive from [GitHub Releases](https://github.com/Mooncyer/MiniUI/releases/latest), register the extracted `maven/` directory in your `settings.gradle`, and add:
 
 ```groovy
-dependencies { implementation 'mini.ui:miniui-view:0.1.3' }
+dependencies { implementation 'mini.ui:miniui-view:0.2.0' }
 ```
 
 Always depend on the Maven coordinate rather than copying a standalone AAR so that `miniui-tokens` is resolved automatically. Detailed design guidance, motion/template APIs, `RecyclerView` reuse patterns, and OPPO Watch crown integration are documented in [`docs/design-and-integration.md`](docs/design-and-integration.md) (Chinese).
@@ -34,7 +34,7 @@ Always depend on the Maven coordinate rather than copying a standalone AAR so th
 | [`miniui-view/`](miniui-view/) | Native Android controls, page/dialog templates, safe-area container, motion primitives (`MiniDragFrame`), window animations, and optional crown dispatcher |
 | [`sample/`](sample/) | Standalone watch demo (gallery, notes, settings, transitions, and dialog/input preview) with bilingual resources |
 | [`consumer-check/`](consumer-check/) | Independent dark platform-theme (including rendering `MiniTokens.Light`) and Material3 + RecyclerView consumer builds (Debug & R8 Release) |
-| [`docs/`](docs/) | Design guide, benchmark data, screenshots, and [release notes](docs/releases/v0.1.3.md) |
+| [`docs/`](docs/) | Design guide, benchmark data, screenshots, and [release notes](docs/releases/v0.2.0.md) |
 | [`tools/`](tools/) | Device benchmark script, reproducible Maven packager, and Python unit tests |
 
 ## Build From Source

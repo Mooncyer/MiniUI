@@ -21,7 +21,7 @@
 dependencyResolutionManagement {
     repositories {
         maven {
-            url = uri('../miniui-0.1.3/maven')
+            url = uri('../miniui-0.2.0/maven')
             content { includeGroup('mini.ui') }
         }
         google()
@@ -31,7 +31,7 @@ dependencyResolutionManagement {
 ```
 
 ```groovy
-dependencies { implementation 'mini.ui:miniui-view:0.1.3' }
+dependencies { implementation 'mini.ui:miniui-view:0.2.0' }
 ```
 
 默认无主题依赖：MiniRead 可以保留平台 `Theme.Material.NoActionBar`，MiniPic 保留 Material3 与 RecyclerView。在边到边页面用 `ui.page()` 或 `ui.scrollPage()` 作为满窗口容器，避免宿主和 MiniUI 同时处理相同系统栏；已有自己的安全区或沉浸式页面时，直接复用控件即可。测试宿主见 [ConsumerActivity.kt](../consumer-check/src/main/kotlin/mini/ui/consumercheck/ConsumerActivity.kt)。
