@@ -78,4 +78,13 @@ class SwipeBackTest {
             ),
         )
     }
+
+    @Test fun resolveFullScreenDirectionSupportsBothWaysAndVerticalCancel() {
+        assertEquals(0, MiniSwipeMath.resolveFullScreenDirection(10f, 2f, 8f, 22f, 1.4f, true, true))
+        assertEquals(1, MiniSwipeMath.resolveFullScreenDirection(30f, 4f, 8f, 22f, 1.4f, true, true))
+        assertEquals(-1, MiniSwipeMath.resolveFullScreenDirection(-30f, 4f, 8f, 22f, 1.4f, true, true))
+        assertEquals(Int.MIN_VALUE, MiniSwipeMath.resolveFullScreenDirection(-30f, 4f, 8f, 22f, 1.4f, true, false))
+        assertEquals(Int.MIN_VALUE, MiniSwipeMath.resolveFullScreenDirection(30f, 4f, 8f, 22f, 1.4f, false, true))
+        assertEquals(Int.MIN_VALUE, MiniSwipeMath.resolveFullScreenDirection(6f, 20f, 8f, 22f, 1.4f, true, true))
+    }
 }

@@ -153,6 +153,12 @@ override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
 
 边界与消费规则：无目标、目标已分离/不可见或 `!target.canScrollVertically(direction)` 时**清空余量并返回 `false`**，不再无条件吞掉边界事件。仅当目标仍可沿该方向滚动且处于子像素累积阶段时保留余量并返回 `true`。调试排查可使用 `CrownDiagnostics.describe(event)`（默认不打印任何日志）；**不要在正式构建中逐条输出高频表冠日志，也不要在代码或脚本中固化 Linux `eventN` 节点编号。** 库不注入 `<uses-library android:required="false" />` 或任何权限；最终验收须使用实体表冠正/反慢速与连续旋转（`adb shell input roll` 不等价）。
 
+### 物理表冠方向语义与可缩放页面约定
+
+- **顺时针 / 逆时针定义**：表盘朝上、表冠在右侧，从右侧注视表冠时的顺/逆时针；等效于**面朝表盘时，从下往上滚为顺时针、从上往下滚为逆时针**。
+- **语义约定**：顺时针代表**放大、前进、增加、变大**等“增加”语义（如 `scrollY` 增大、数值加、百分比加、下一页）；逆时针代表**缩小、后退、减少、变小**等“减少”语义（如 `scrollY` 减小、数值减、百分比减、上一页）。通过 `CrownDispatcher` 自定义接管 `scrollBy(0, dyPixels)` 时，正 `dyPixels` 对应增加/放大，切勿重复取反。
+- **可缩放页面规范**：表冠滚动缩放（推荐可选，锚点：**屏幕中心**）、双击滑动缩放（一般应支持，锚点：**第二次按压触点**）、双指捏合/扩张缩放（一般应支持，锚点：**两触点连线中点**）、双击复位（一般应支持，纯双击平滑复位至未缩放状态）。详见 [watch-app-development-guide.md §4.1](watch-app-development-guide.md)。
+
 ## 适配新渲染器
 
 自 `0.1.3` 起，生成的 JSON 使用 `schemaVersion: 2` 与 `#AARRGGBB` 字符串，尺寸按 `dimensionsDp`、`textSp`、`safeMarginPercent` 分组，动效契约位于 `motion`（包含 `durationsMs`、`offsetsDp`、`alpha`、`scale`、`dialogDim` 与 `easings`）。冰蓝渐变是 CSS 顺时针角度，两端偏移为 0 和 1。Flutter、Compose 等可直接映射语义色、尺寸和动效曲线，不复制 Android View 源码；保留按下、焦点、选中和禁用状态的行为，以平台原生实现触控与无障碍。设计参考：[Wear OS 色彩角色](https://developer.android.com/design/ui/wear/guides/styles/color/roles-tokens?hl=zh-cn)和[触控目标](https://developer.android.com/design/ui/wear/guides/m2-5/components/buttons?hl=zh-cn)。

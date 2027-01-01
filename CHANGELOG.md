@@ -1,5 +1,20 @@
 # 变更记录
 
+## 0.2.2-Beta - 2027-01-01
+
+### 库层共性增强
+
+- **`BackDispatch.kt`**：新增 `MiniHomeExit.finishWithoutTransition(activity, removeTask: Boolean)` 二进制兼容重载，支持根页滑出或主动退出时调用 `finishAndRemoveTask()` 同步移除最近任务卡片，避免空任务驻留。
+- **`SwipeBack.kt`**：新增 `MiniDialogSwipe.attach(dialog, tokens, fullScreenSwipeEnabled, hapticFeedback)`，复用 `MiniSwipeBackLayout` 与 `MiniTransitions.settle` 为 `MiniUi.dialog()` / `MiniUi.confirm()` 提供统一右滑关闭（自动避开 `EditText`、`SeekBar`、`MiniSeekRow` 与 `HorizontalScrollView`）。
+- **`values-v29/styles.xml`**：为 `MiniUiWindowTranslucent`、`MiniUiWindowTranslucentLight`、`MiniUiDarkWidgets`、`MiniUiLightWidgets` 补齐 `android:forceDarkAllowed="false"`，统一防御 OEM Force Dark 反色污染。
+
+### 演示应用（`sample`）升级
+
+- **包名与图标**：`applicationId` 由 `mini.ui.sample` 变更为 `mini.ui`（保留 `namespace` 与 Kotlin 包名），`versionCode` 由 `5` 升至 `6`；启用 `icon` 分支新 XML 自适应应用图标（含 API 23–25 矢量回退）并移除旧 `sample_launcher.xml`。
+- **渐进式披露设置页与零网络更新检查**：设置页重构为「外观 / 表冠与交互 / 语言 / 内容与预览 / 关于与更新 / 恢复默认」二级结构，接入 `MiniThemeMode`、`MiniThemeHelper.wrapLocaleContext()` / `wrapWidgetContext()`、`CrownMode` 三模式切换、`MiniDialogSwipe.attach()`、`MiniHaptics.tap()` 及无网 `ACTION_VIEW` 检查更新（无浏览器时弹窗提供地址复制）。
+- **生命周期与内存治理**：补充 `onStop()` 与 `onTrimMemory()` 清理非当前缓存页面与挂起拖拽；根页退出与左滑返回桌面调用 `MiniHomeExit.finishWithoutTransition(this, removeTask = true)`。
+- **Manifest 规范化**：补齐 `com.google.android.wearable.standalone`、`configChanges`、`hardwareAccelerated`、`resizeableActivity` 与 `windowSoftInputMode="adjustResize"`。
+
 ## 0.2.1 - 2027-01-01
 
 ### 全栈基础功能与预见性返回桌面

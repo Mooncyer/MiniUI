@@ -1,5 +1,6 @@
 package mini.ui
 
+import android.annotation.TargetApi
 import android.app.Activity
 import android.os.Build
 import android.window.BackEvent
@@ -74,6 +75,7 @@ class MiniBackDispatcher(
     }
 }
 
+@TargetApi(33)
 private object Api33Back {
     fun create(onBack: () -> Unit): Any = OnBackInvokedCallback { onBack() }
 
@@ -95,6 +97,7 @@ private object Api33Back {
     }
 }
 
+@TargetApi(34)
 private object Api34Back {
     fun create(onBack: () -> Unit, listener: MiniBackProgressListener): Any =
         object : OnBackAnimationCallback {
@@ -126,10 +129,22 @@ object MiniHomeExit {
     /**
      * 在透明窗口拖动完全滑出后关闭 Activity，避免系统再播一次退出动画导致闪烁。
      */
-    @Suppress("DEPRECATION")
     fun finishWithoutTransition(activity: Activity) {
+        finishWithoutTransition(activity, removeTask = false)
+    }
+
+    /**
+     * 在透明窗口拖动完全滑出后关闭 Activity；[removeTask] 为 `true` 时使用
+     * `finishAndRemoveTask()` 同步移除最近任务卡片，避免手表后台留存空任务。
+     */
+    @Suppress("DEPRECATION")
+    fun finishWithoutTransition(activity: Activity, removeTask: Boolean) {
         if (activity.isFinishing) return
-        activity.finish()
+        if (removeTask && Build.VERSION.SDK_INT >= 21) {
+            activity.finishAndRemoveTask()
+        } else {
+            activity.finish()
+        }
         if (Build.VERSION.SDK_INT >= 34) {
             activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
         } else {

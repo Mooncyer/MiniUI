@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Standalone white rounded-square base -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M24,6 H84 A18,18 0 0 1 102,24 V84 A18,18 0 0 1 84,102 H24 A18,18 0 0 1 6,84 V24 A18,18 0 0 1 24,6 Z" />
+    <!-- Top-left component: Toggle switch pill -->
+    <path
+        android:fillColor="#FF163F80"
+        android:pathData="M42.75,36 H48.75 A6.75,6.75 0 0 1 55.5,42.75 A6.75,6.75 0 0 1 48.75,49.5 H42.75 A6.75,6.75 0 0 1 36,42.75 A6.75,6.75 0 0 1 42.75,36 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M48.75,38.65 A4.1,4.1 0 1 1 48.75,46.85 A4.1,4.1 0 1 1 48.75,38.65 Z" />
+    <!-- Top-right component: Circular token / button -->
+    <path
+        android:fillColor="#FF5A98F5"
+        android:pathData="M65.25,36 A6.75,6.75 0 1 1 65.25,49.5 A6.75,6.75 0 1 1 65.25,36 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M65.25,40.45 A2.3,2.3 0 1 1 65.25,45.05 A2.3,2.3 0 1 1 65.25,40.45 Z" />
+    <!-- Bottom-left component: Vertical slider tile -->
+    <path
+        android:fillColor="#FF9CC5FF"
+        android:pathData="M41,52.5 H44.5 A5,5 0 0 1 49.5,57.5 V67 A5,5 0 0 1 44.5,72 H41 A5,5 0 0 1 36,67 V57.5 A5,5 0 0 1 41,52.5 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M42.75,56.5 A1.2,1.2 0 0 1 43.95,57.7 V66.8 A1.2,1.2 0 0 1 42.75,68 A1.2,1.2 0 0 1 41.55,66.8 V57.7 A1.2,1.2 0 0 1 42.75,56.5 Z" />
+    <path
+        android:fillColor="#FF2E6FD1"
+        android:pathData="M42.75,58 A2.6,2.6 0 1 1 42.75,63.2 A2.6,2.6 0 1 1 42.75,58 Z" />
+    <!-- Bottom-right component: UI content card -->
+    <path
+        android:fillColor="#FF2E6FD1"
+        android:pathData="M57.5,52.5 H67 A5,5 0 0 1 72,57.5 V67 A5,5 0 0 1 67,72 H57.5 A5,5 0 0 1 52.5,67 V57.5 A5,5 0 0 1 57.5,52.5 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M57.2,58.6 H67.3 A1.25,1.25 0 0 1 68.55,59.85 A1.25,1.25 0 0 1 67.3,61.1 H57.2 A1.25,1.25 0 0 1 55.95,59.85 A1.25,1.25 0 0 1 57.2,58.6 Z" />
+    <path
+        android:fillColor="#FFD9E9FF"
+        android:pathData="M57.2,63.9 H63.6 A1.25,1.25 0 0 1 64.85,65.15 A1.25,1.25 0 0 1 63.6,66.4 H57.2 A1.25,1.25 0 0 1 55.95,65.15 A1.25,1.25 0 0 1 57.2,63.9 Z" />
+</vector>

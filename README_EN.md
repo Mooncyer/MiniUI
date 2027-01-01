@@ -1,8 +1,12 @@
 # MiniUI
 
-MiniUI is a native Android View component library written in Kotlin for smartwatches, focused on small-screen galleries, notes, and settings. It ships with an OLED black + ice-blue dark theme, a complete light theme, zero-stroke dialogs, reusable page templates, and lightweight motion primitives. It supports Android 6.0 (API 23+) and does not require Compose, Material, or RecyclerView.
+[![CI](https://github.com/Mooncyer/MiniUI/actions/workflows/ci.yml/badge.svg)](https://github.com/Mooncyer/MiniUI/actions/workflows/ci.yml)
+[![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/Mooncyer/MiniUI?display_name=tag)](https://github.com/Mooncyer/MiniUI/releases)
 
-[中文 README](README.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+MiniUI is a native Kotlin Android View component library and full-stack foundation for smartwatches, focused on small-screen galleries, notes, utilities, and settings. It ships with an OLED black + ice-blue dark theme, a complete light theme, zero-stroke dialogs, page templates, lightweight motion primitives, predictive back to home, and optional crown dispatch. Compatible with Android 6.0 (API 23+) with no Compose, Material, or RecyclerView requirement.
+
+[中文 README](README.md) · [Core Design Principles](essential_design.md) · [Design & Integration Guide](docs/design-and-integration.md) · [Watch App Dev Guide](docs/watch-app-development-guide.md) · [Changelog](CHANGELOG.md)
 
 | Dark Gallery | Dark Notes | Light Settings |
 | --- | --- | --- |
@@ -10,37 +14,41 @@ MiniUI is a native Android View component library written in Kotlin for smartwat
 
 ## Highlights
 
-- **Semantic Tokens (`schemaVersion: 2`)**: Pure Kotlin tokens for dark/light colors, spacing, corner radii, typography, round-screen safe margins, layout breakpoints, and (since `0.1.3`) motion specs (`MiniMotion` / `MiniEasing`), exported to `miniui-tokens.json` for cross-renderer use.
-- **Zero-Stroke Dialogs & Templates**: `0.1.2` replaced bordered dialogs with flat `surface` cards (`CARD`) + compositor dim (`0.72f` dark / `0.50f` light) and a `FULLSCREEN` confirmation style; `0.1.3` extracts `ui.dialog()`, `ui.textField()`, `ui.column()`, `ui.scroll()`, `ui.scrollPage()`, `ui.actionPage()`, `ui.sectionHeader()`, and slotted `ui.itemRow()` to unify safe insets, IME resize behavior, and reduce host boilerplate.
-- **Lightweight Motion System**: `0.1.3` adds stateless `MiniTransitions` primitives (API 23–25 animator-scale check, cached `PathInterpolator` presets, pure-`translationX` horizontal push/pop, content crossfade, opt-in press scale, and `cancelAndReset()`), `MiniDragFrame` touch coalescing, and compositor-driven dialog window animations that keep `dialog.dismiss()` synchronous; `0.2.0` fixes exit easing semantics (`standardEasing` / `mini_ease_standard.xml`) for `popHorizontal()`, `swapContent()` fade-out, and fullscreen dialog exit, and hardens interrupted-transition Z-order and stale-view cleanup.
-- **UI/UX & Performance Baseline**: `header()` defaults to 2-line ellipsis truncation and supports optional `onTitleClick` ripple feedback; `MiniUiPalette` caches immutable `ColorStateList`s and bold `Typeface`s alongside zero-draw `GapDrawable` dividers, `MiniGradientDrawable` origin fast-path, and hoisted insets constants; `MiniTokens.Light` renders safely inside dark platform host themes.
-- **Optional Crown Input**: `0.2.1` rebuilds `CrownDispatcher` around native-first defaults (removes `CrownMode.OPPO` and `AXIS_HSCROLL` fallback, adds `VERTICAL_WHEEL` / `ROTARY_ENCODER`, `fromPlatform()`, boundary pass-through, and `CrownDiagnostics`). See [`docs/crown-adaptation/`](docs/crown-adaptation/README.md).
-- **Watch Full-Stack Utilities & Predictive Back to Home**: `0.2.1` adds `MiniSwipeBackLayout` (edge/fullscreen swipe-back + live translucent drag preview to launcher), `MiniBackDispatcher` (API 33 `OnBackInvokedCallback` / API 34+ `OnBackAnimationCallback`), `MiniHomeExit`, `MiniWindowBars`, `MiniDialogHost`, `MiniScrollState`, `MiniThemeHelper`, `MiniHaptics`, and opt-in `ui.motionSwitchRow()`, alongside the bundled [`docs/watch-app-development-guide.md`](docs/watch-app-development-guide.md).
+- **Semantic Tokens (`schemaVersion: 2`)**: Pure Kotlin colors, spacing, corner radii, typography, round-screen safe margins, layout breakpoints, and motion specs (`MiniMotion` / `MiniEasing`), exportable to `miniui-tokens.json`.
+- **Zero-Stroke Dialogs & Templates**: Flat `CARD` and `FULLSCREEN` dialogs with `ui.dialog()`, `ui.textField()`, `ui.column()`, `ui.scroll()`, `ui.scrollPage()`, `ui.actionPage()`, `ui.sectionHeader()`, and slotted `ui.itemRow()`. `0.2.2-Beta` adds `MiniDialogSwipe.attach()` for unified swipe-to-dismiss dialogs.
+- **Lightweight Motion & Rendering**: Compositor-only `MiniTransitions` respecting system animator settings, VSync-coalesced `MiniDragFrame`, cached `MiniUiPalette` resources, zero-draw `GapDrawable`, and `MiniGradientDrawable` fast path.
+- **Full-Stack Host Utilities & Predictive Back to Home**: `MiniSwipeBackLayout`, `MiniBackDispatcher` (API 33 `OnBackInvokedCallback` / API 34+ `OnBackAnimationCallback`), `MiniHomeExit` (`0.2.2-Beta` adds `removeTask = true` overload), `MiniWindowBars`, `MiniDialogHost`, `MiniScrollState`, `MiniThemeHelper`, `MiniHaptics`, and `ui.motionSwitchRow()`, plus `values-v29/styles.xml` with `forceDarkAllowed="false"`.
+- **Optional Crown Input**: `CrownDispatcher` supports `STANDARD`, `VERTICAL_WHEEL`, and `ROTARY_ENCODER` (removes `CrownMode.OPPO` and unconditional `AXIS_HSCROLL` fallback) without swallowing boundary events. See [`docs/crown-adaptation/`](docs/crown-adaptation/README.md).
+- **Updated Sample App (`0.2.2-Beta`)**: `sample` moves to `applicationId` `mini.ui` (`versionCode=6`) with new XML adaptive icons, progressive-disclosure settings, zero-network `ACTION_VIEW` update check, `onStop()`/`onTrimMemory()` cleanup, and `finishAndRemoveTask()` home exit.
 
-## Integration
+## Download & Integration
 
-Download the Maven archive from [GitHub Releases](https://github.com/Mooncyer/MiniUI/releases/latest), register the extracted `maven/` directory in your `settings.gradle`, and add:
+Download `miniui-0.2.2-Beta-maven.zip` or `sample-release.apk` with `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Mooncyer/MiniUI/releases/latest), register the extracted `maven/` directory, and add:
 
 ```groovy
-dependencies { implementation 'mini.ui:miniui-view:0.2.1' }
+dependencies { implementation 'mini.ui:miniui-view:0.2.2-Beta' }
 ```
 
-Always depend on the Maven coordinate rather than copying a standalone AAR so that `miniui-tokens` is resolved automatically. Detailed design guidance, motion/template APIs, `RecyclerView` reuse patterns, and OPPO Watch crown integration are documented in [`docs/design-and-integration.md`](docs/design-and-integration.md) (Chinese).
+Always depend on the Maven coordinate rather than copying a standalone AAR so that `miniui-tokens` resolves transitively.
 
-## Repository Layout
+> **Upgrade note**: The sample app `applicationId` changed from `mini.ui.sample` to `mini.ui`. Uninstall the previous sample package if you do not want both installed side by side.
 
-| Path | Purpose |
+## Permissions & Privacy
+
+- `miniui-tokens` and `miniui-view` have zero third-party runtime dependencies and inject no permissions.
+- The `sample` app requests zero network or storage permissions and contains no ads or telemetry. "Check for updates" opens the Releases URL in the system browser.
+
+## Stack & Requirements
+
+| Item | Value |
 | --- | --- |
-| [`miniui-tokens/`](miniui-tokens/) | Pure Kotlin design tokens (colors, layout, motion) and JSON export (`schemaVersion: 2`) |
-| [`miniui-view/`](miniui-view/) | Native Android controls, page/dialog templates, safe-area container, motion primitives (`MiniDragFrame`), window animations, and optional crown dispatcher |
-| [`sample/`](sample/) | Standalone watch demo (gallery, notes, settings, transitions, and dialog/input preview) with bilingual resources |
-| [`consumer-check/`](consumer-check/) | Independent dark platform-theme (including rendering `MiniTokens.Light`) and Material3 + RecyclerView consumer builds (Debug & R8 Release) |
-| [`docs/`](docs/) | Design guide, benchmark data, screenshots, and [release notes](docs/releases/v0.2.0.md) |
-| [`tools/`](tools/) | Device benchmark script, reproducible Maven packager, and Python unit tests |
+| Sample Application ID | `mini.ui` (`namespace` & packages remain `mini.ui.sample`) |
+| Version | `0.2.2-Beta` (`sample` `versionCode=6`) |
+| Min / Target / Compile SDK | API 23 / API 35 / API 36 |
+| Toolchain | Kotlin `2.5.0`, AGP `9.5.3`, Gradle `9.9.4`, JDK 17+ |
+| Packaging scripts | Python 3 |
 
 ## Build From Source
-
-Requires JDK 17+, Android SDK Platform 36 (Build Tools 36.0.0+), and Python 3 (for packaging, benchmarking, and tool tests). Uses AGP 9.5.3 (built-in Kotlin), Kotlin 2.5.0, and Gradle 9.9.4 Wrapper (SHA-256 verified), compiling JVM 1.8 bytecode with `minSdk 23`. Downstream hosts (`MiniRead`, `MiniPic`) must upgrade to AGP 9.x / Kotlin 2.5.0 when adopting `0.1.2+`; `miniui-tokens.json` uses `schemaVersion: 2` starting in `0.1.3`. The single version source is `miniui.version` in [`gradle.properties`](gradle.properties).
 
 ```bash
 python3 -m unittest discover -s tools/tests -v
@@ -50,8 +58,19 @@ python3 -m unittest discover -s tools/tests -v
 python3 tools/package-maven.py --apk sample/build/outputs/apk/release/sample-release.apk
 ```
 
-Without `MINIUI_SIGNING_*` environment variables, local demo release APKs are signed with the debug keystore for evaluation only. CI enforces PKCS#12 signing (`-PrequireReleaseSigning=true`) on `*-Beta` / `release/**` pushes and `workflow_dispatch` runs, and `publish-release.yml` publishes verified assets to GitHub Releases.
+Use `gradlew.bat` / `python` on Windows PowerShell. CI enforces PKCS#12 signing (`-PrequireReleaseSigning=true`) for beta and release builds.
+
+## Repository Layout
+
+| Path | Purpose |
+| --- | --- |
+| [`miniui-tokens/`](miniui-tokens/) | Pure Kotlin design tokens and JSON export (`schemaVersion: 2`) |
+| [`miniui-view/`](miniui-view/) | Native View controls, page/dialog templates, swipe-back/host utilities, motion, and crown dispatch |
+| [`sample/`](sample/) | Standalone watch demo (`mini.ui`) with bilingual strings and XML adaptive icons |
+| [`consumer-check/`](consumer-check/) | Platform-theme and Material3 + RecyclerView consumer verification (Debug & R8 Release) |
+| [`docs/`](docs/) | Design guide, watch dev guide, crown adaptation profiles, benchmarks, and release notes |
+| [`tools/`](tools/) | Deterministic Maven packager, device benchmark script, and Python unit tests |
 
 ## License
 
-Licensed under [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). Strong copyleft obligations apply when linking or distributing MiniUI within host applications; review compliance requirements before using it in closed-source or commercial apps.
+Licensed under [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). Strong copyleft obligations apply when linking or distributing MiniUI within host applications.

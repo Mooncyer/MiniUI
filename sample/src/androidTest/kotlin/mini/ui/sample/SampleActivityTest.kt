@@ -120,21 +120,24 @@ class SampleActivityTest {
     }
 
     @Test fun themeSwitchKeepsSettingsScrollAndCrownValue() = withFixtureSettings {
-        withActivity(page = "settings", after = {
-            val page = findViewById<View>(R.id.sample_settings)
+        withActivity(page = "settings_appearance", after = {
+            val page = findViewById<View>(R.id.sample_settings_appearance)
             assertEquals(MiniTokens.Light.colors.background, (page.background as ColorDrawable).color)
             assertEquals(1, page.descendants().filterIsInstance<MiniRadioGroup>().single().selectedIndex)
-            assertEquals(7, page.descendants().filterIsInstance<MiniSeekRow>().single().value)
             assertEquals(SCROLL_POSITION, scroll().scrollY)
         }) {
             val scroll = scroll()
-            val page = findViewById<View>(R.id.sample_settings)
+            val page = findViewById<View>(R.id.sample_settings_appearance)
             assertEquals(MiniTokens.Dark.colors.background, (page.background as ColorDrawable).color)
             scroll.scrollTo(0, SCROLL_POSITION)
             assertEquals(SCROLL_POSITION, scroll.scrollY)
             val group = page.descendants().filterIsInstance<MiniRadioGroup>().single()
             // 即使没有设置 OnClickListener，RadioButton 也会更新选中状态。
             group.getChildAt(1).performClick()
+        }
+        withActivity(page = "settings_crown") {
+            val page = findViewById<View>(R.id.sample_settings_crown)
+            assertEquals(7, page.descendants().filterIsInstance<MiniSeekRow>().single().value)
         }
     }
 
@@ -171,15 +174,26 @@ class SampleActivityTest {
 
     private fun withFixtureSettings(test: () -> Unit) {
         val old = preferences.all
-        assertTrue(preferences.edit().putBoolean("notes", true).putBoolean("crown", true).putInt("speed", 7).putBoolean("home_swipe_preview", true).commit())
+        assertTrue(
+            preferences.edit()
+                .putString("theme_mode", "dark")
+                .putString("language", "system")
+                .putString("crown_mode", "STANDARD")
+                .putBoolean("notes", true)
+                .putBoolean("crown", true)
+                .putInt("speed", 7)
+                .putBoolean("home_swipe_preview", true)
+                .commit(),
+        )
         try {
             test()
         } finally {
             val edit = preferences.edit()
-            for (key in listOf("light", "gradient", "notes", "crown", "speed", "home_swipe_preview")) {
+            for (key in listOf("theme_mode", "language", "crown_mode", "light", "gradient", "notes", "crown", "speed", "home_swipe_preview")) {
                 when (val value = old[key]) {
                     is Boolean -> edit.putBoolean(key, value)
                     is Int -> edit.putInt(key, value)
+                    is String -> edit.putString(key, value)
                     else -> edit.remove(key)
                 }
             }

@@ -4,6 +4,11 @@
     <item name="sample_gallery" type="id" />
     <item name="sample_directory" type="id" />
     <item name="sample_settings" type="id" />
+    <item name="sample_settings_appearance" type="id" />
+    <item name="sample_settings_crown" type="id" />
+    <item name="sample_settings_language" type="id" />
+    <item name="sample_settings_library" type="id" />
+    <item name="sample_about" type="id" />
     <item name="sample_cover" type="id" />
     <item name="sample_note" type="id" />
     <item name="sample_peer_link" type="id" />

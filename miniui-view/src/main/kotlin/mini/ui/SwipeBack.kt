@@ -1,6 +1,7 @@
 package mini.ui
 
 import android.annotation.SuppressLint
+import android.app.Dialog
 import android.content.Context
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -40,6 +41,31 @@ object MiniSwipeMath {
     fun clampOffset(dx: Float, widthPx: Float, fromLeft: Boolean): Float {
         if (!dx.isFinite() || !widthPx.isFinite() || widthPx <= 0f) return 0f
         return if (fromLeft) dx.coerceIn(0f, widthPx) else dx.coerceIn(-widthPx, 0f)
+    }
+
+    /**
+     * 全屏横滑方向判定：`1`（左→右返回）、`-1`（右→左前进）、`0`（尚未达到阈值）、
+     * `Int.MIN_VALUE`（垂直滚动优先或滑动方向未被允许，应取消本次手势）。
+     */
+    fun resolveFullScreenDirection(
+        rawDx: Float,
+        rawDy: Float,
+        slop: Float,
+        minMove: Float,
+        axisRatio: Float,
+        allowBack: Boolean,
+        allowForward: Boolean,
+    ): Int {
+        if (!rawDx.isFinite() || !rawDy.isFinite()) return Int.MIN_VALUE
+        val absDx = abs(rawDx)
+        val absDy = abs(rawDy)
+        if (absDy > slop && absDx <= absDy * 1.1f) return Int.MIN_VALUE
+        if (absDx <= minMove || absDx <= absDy * axisRatio) return 0
+        return when {
+            rawDx > 0f && allowBack -> 1
+            rawDx < 0f && allowForward -> -1
+            else -> Int.MIN_VALUE
+        }
     }
 
     /** 结合距离阈值、轻扫速度与反向取消速度判定是否触发滑动动作。 */
@@ -89,6 +115,17 @@ interface MiniSwipeBackCallbacks {
     /** 向左滑动推进达到阈值时回调。 */
     fun onSwipeForwardCommitted(dragOffsetX: Float, previewView: View?) {}
 
+    /**
+     * 向左滑动推进达到阈值时回调，显式携带真正的退场视图 [outgoingView]，
+     * 避免宿主在 [previewView] 已插入顶层后误取 `getChildAt(childCount - 1)`。
+     */
+    fun onSwipeForwardCommitted(dragOffsetX: Float, previewView: View?, outgoingView: View?) {
+        onSwipeForwardCommitted(dragOffsetX, previewView)
+    }
+
+    /** 拖拽未达到阈值或被取消并回弹后回调，便于宿主及时回收预览状态。 */
+    fun onSwipeCancelled() {}
+
     /** 每次 `ACTION_DOWN` 开始前的钩子（例如取消遗留收尾动画）。 */
     fun beforeTouchDown() {}
 
@@ -120,6 +157,12 @@ class MiniSwipeBackLayout(
     /** 可选左缘轻遮罩色（默认 `0` 关闭，保持最少图层原则）。 */
     var homePreviewScrimColor: Int = 0
 
+    /**
+     * 应用内返回（`IN_APP_BACK`）与前进（`FORWARD`）拖拽时是否在底层垫入不透明 `tokens.colors.background`。
+     * 默认开启，确保即使无预览缓存也绝不露出透明窗口下的系统桌面；弹窗卡片滑关请设为 `false`。
+     */
+    var showInAppBackdrop: Boolean = true
+
     private val topDragFrame = MiniDragFrame(horizontal = true)
     private val previewDragFrame = MiniDragFrame(horizontal = true)
     private val location = IntArray(2)
@@ -129,8 +172,10 @@ class MiniSwipeBackLayout(
 
     private var downX = 0f
     private var downY = 0f
-    private var edgeDir = 0 // 1: 左->右, -1: 右->左
+    private var edgeDir = 0 // 1: 左->右, -1: 右->左, 0: 未定
     private var fullScreenGesture = false
+    private var allowFullScreenBack = false
+    private var allowFullScreenForward = false
     private var dragging = false
     private var dragMode = DragMode.NONE
     private var topView: View? = null
@@ -138,6 +183,7 @@ class MiniSwipeBackLayout(
     private var previewAddedByUs = false
     private var velocityTracker: VelocityTracker? = null
     private var scrimView: View? = null
+    private var inAppBackdropView: View? = null
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
@@ -162,23 +208,21 @@ class MiniSwipeBackLayout(
                             edgeDir = -1
                             fullScreenGesture = false
                         }
-                        fullScreenSwipeEnabled && !hitsProtectedControl(this, event.rawX, event.rawY, cb) -> {
-                            if (allowBack) {
-                                edgeDir = 1
-                                fullScreenGesture = true
-                            } else if (allowForward) {
-                                edgeDir = -1
-                                fullScreenGesture = true
-                            }
+                        fullScreenSwipeEnabled && (allowBack || allowForward) &&
+                            !hitsProtectedControl(this, event.rawX, event.rawY, cb) -> {
+                            edgeDir = 0
+                            fullScreenGesture = true
+                            allowFullScreenBack = allowBack
+                            allowFullScreenForward = allowForward
                         }
                     }
-                    if (edgeDir != 0) {
+                    if (edgeDir != 0 || fullScreenGesture) {
                         velocityTracker = VelocityTracker.obtain().also { it.addMovement(event) }
                     }
                 }
             }
             MotionEvent.ACTION_MOVE -> {
-                if (edgeDir != 0) velocityTracker?.addMovement(event)
+                if (edgeDir != 0 || fullScreenGesture) velocityTracker?.addMovement(event)
             }
             MotionEvent.ACTION_CANCEL -> {
                 if (!dragging) resetGestureState(keepViews = false)
@@ -196,31 +240,51 @@ class MiniSwipeBackLayout(
             MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> if (!dragging) {
                 resetGestureState(keepViews = false)
             }
-            MotionEvent.ACTION_MOVE -> if (edgeDir != 0) {
+            MotionEvent.ACTION_MOVE -> if (edgeDir != 0 || fullScreenGesture) {
                 val rawDx = event.x - downX
-                val signedDx = rawDx * edgeDir
-                val absDx = abs(rawDx)
-                val absDy = abs(event.y - downY)
+                val rawDy = event.y - downY
                 val axisRatio = if (fullScreenGesture) MiniSwipeMath.FULLSCREEN_AXIS_RATIO else MiniSwipeMath.EDGE_AXIS_RATIO
                 val minMove = maxOf(
                     slop.toFloat(),
                     (if (fullScreenGesture) MiniSwipeMath.FULLSCREEN_MIN_MOVE_DP else MiniSwipeMath.EDGE_MIN_MOVE_DP) * density,
                 )
+                if (edgeDir == 0 && fullScreenGesture) {
+                    val resolved = MiniSwipeMath.resolveFullScreenDirection(
+                        rawDx = rawDx,
+                        rawDy = rawDy,
+                        slop = slop.toFloat(),
+                        minMove = minMove,
+                        axisRatio = axisRatio,
+                        allowBack = allowFullScreenBack,
+                        allowForward = allowFullScreenForward,
+                    )
+                    if (resolved == Int.MIN_VALUE) {
+                        resetGestureState(keepViews = false)
+                    } else if (resolved != 0) {
+                        edgeDir = resolved
+                        if (beginDrag(edgeDir > 0)) {
+                            dragging = true
+                            updateDragOffset(currentOffset(event))
+                            return true
+                        }
+                        resetGestureState(keepViews = false)
+                    }
+                    return false
+                }
+                val signedDx = rawDx * edgeDir
+                val absDx = abs(rawDx)
+                val absDy = abs(rawDy)
                 val verticalDominant = absDy > slop && absDx <= absDy * (if (fullScreenGesture) 1.1f else 1.0f)
                 val wrongDirection = fullScreenGesture && signedDx < -slop
                 if (verticalDominant || wrongDirection) {
-                    edgeDir = 0
-                    fullScreenGesture = false
-                    recycleVelocity()
+                    resetGestureState(keepViews = false)
                 } else if (signedDx > minMove && absDx > absDy * axisRatio) {
                     if (beginDrag(edgeDir > 0)) {
                         dragging = true
                         updateDragOffset(currentOffset(event))
                         return true
                     }
-                    edgeDir = 0
-                    fullScreenGesture = false
-                    recycleVelocity()
+                    resetGestureState(keepViews = false)
                 }
             }
         }
@@ -231,7 +295,7 @@ class MiniSwipeBackLayout(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_MOVE -> {
-                if (!dragging && edgeDir != 0) onInterceptTouchEvent(event)
+                if (!dragging && (edgeDir != 0 || fullScreenGesture)) onInterceptTouchEvent(event)
                 if (dragging) updateDragOffset(currentOffset(event))
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
@@ -273,6 +337,7 @@ class MiniSwipeBackLayout(
             if (added && it.parent === this) removeView(it)
         }
         removeScrim()
+        removeInAppBackdrop()
     }
 
     override fun onDetachedFromWindow() {
@@ -280,6 +345,7 @@ class MiniSwipeBackLayout(
         previewDragFrame.cancel()
         recycleVelocity()
         removeScrim()
+        removeInAppBackdrop()
         super.onDetachedFromWindow()
     }
 
@@ -300,6 +366,9 @@ class MiniSwipeBackLayout(
             else -> null
         }
         var added = false
+        if (mode == DragMode.IN_APP_BACK || mode == DragMode.FORWARD) {
+            if (showInAppBackdrop) ensureInAppBackdrop()
+        }
         if (candidatePreview != null) {
             candidatePreview.animate().cancel()
             candidatePreview.alpha = 1f
@@ -311,7 +380,8 @@ class MiniSwipeBackLayout(
                 if (mode == DragMode.FORWARD) {
                     addView(candidatePreview, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
                 } else {
-                    addView(candidatePreview, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+                    val insertIdx = if (inAppBackdropView?.parent === this) 1 else 0
+                    addView(candidatePreview, insertIdx.coerceAtMost(childCount), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
                 }
                 added = true
             } else if (mode == DragMode.IN_APP_BACK && indexOfChild(candidatePreview) > indexOfChild(currentTop)) {
@@ -365,6 +435,7 @@ class MiniSwipeBackLayout(
         resetGestureState(keepViews = false)
         if (top == null || mode == DragMode.NONE) {
             removeScrim()
+            removeInAppBackdrop()
             return
         }
         val w = width.coerceAtLeast(1).toFloat()
@@ -390,9 +461,11 @@ class MiniSwipeBackLayout(
         when (mode) {
             DragMode.IN_APP_BACK -> {
                 callbacks?.onSwipeBackCommitted(offsetX, preview)
+                removeInAppBackdrop()
             }
             DragMode.FORWARD -> {
-                callbacks?.onSwipeForwardCommitted(offsetX, preview)
+                callbacks?.onSwipeForwardCommitted(offsetX, preview, top)
+                removeInAppBackdrop()
             }
             DragMode.HOME_PREVIEW -> {
                 val duration = MiniTransitions.settleDuration(
@@ -439,15 +512,45 @@ class MiniSwipeBackLayout(
         }
         MiniTransitions.settle(top, horizontal = true, target = 0f, durationMs = duration, interpolator = easing) {
             if (mode == DragMode.HOME_PREVIEW) removeScrim()
+            if (mode == DragMode.IN_APP_BACK || mode == DragMode.FORWARD) removeInAppBackdrop()
+            callbacks?.onSwipeCancelled()
         }
     }
 
-    private fun findTopContentView(): View? {
+    /** 返回顶层可见内容视图（跳过内置遮罩与不透明底板，及可选的 [excluding]）。 */
+    fun findTopContentView(excluding: View? = null): View? {
         for (i in childCount - 1 downTo 0) {
             val child = getChildAt(i)
-            if (child !== scrimView && child.visibility == View.VISIBLE) return child
+            if (child !== scrimView && child !== inAppBackdropView && child !== excluding && child.visibility == View.VISIBLE) {
+                return child
+            }
         }
         return null
+    }
+
+    private fun ensureInAppBackdrop() {
+        val existing = inAppBackdropView
+        if (existing != null) {
+            existing.setBackgroundColor(tokens.colors.background)
+            if (existing.parent === this && indexOfChild(existing) != 0) {
+                removeView(existing)
+                addView(existing, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            }
+            return
+        }
+        val backdrop = View(context).apply {
+            setBackgroundColor(tokens.colors.background)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        addView(backdrop, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        inAppBackdropView = backdrop
+    }
+
+    private fun removeInAppBackdrop() {
+        inAppBackdropView?.let {
+            if (it.parent === this) removeView(it)
+        }
+        inAppBackdropView = null
     }
 
     private fun ensureScrim(below: View) {
@@ -480,6 +583,8 @@ class MiniSwipeBackLayout(
     private fun resetGestureState(keepViews: Boolean) {
         edgeDir = 0
         fullScreenGesture = false
+        allowFullScreenBack = false
+        allowFullScreenForward = false
         dragging = false
         dragMode = DragMode.NONE
         if (!keepViews) {
@@ -517,5 +622,73 @@ class MiniSwipeBackLayout(
             }
         }
         return false
+    }
+}
+
+/**
+ * 为 [MiniUi.dialog] / [MiniUi.confirm] 挂载统一的全屏/左缘右滑关闭能力。
+ * 复用 [MiniSwipeBackLayout]（自动避开 [EditText]、[SeekBar]、[MiniSeekRow]、[HorizontalScrollView]）
+ * 与 [MiniTransitions.settle]，关闭前清除弹窗窗口退出动画以避免闪烁。
+ */
+object MiniDialogSwipe {
+    fun attach(
+        dialog: Dialog,
+        tokens: MiniTokens = MiniTokens.Dark,
+        fullScreenSwipeEnabled: Boolean = true,
+        hapticFeedback: Boolean = false,
+    ) {
+        val contentHost = dialog.findViewById<ViewGroup>(android.R.id.content) ?: return
+        val card = contentHost.getChildAt(0) ?: return
+        if (card is MiniSwipeBackLayout) return
+        contentHost.clipChildren = false
+        contentHost.clipToPadding = false
+        val cardLp = card.layoutParams
+        val gesture = MiniSwipeBackLayout(dialog.context, tokens).apply {
+            clipChildren = false
+            clipToPadding = false
+            this.fullScreenSwipeEnabled = fullScreenSwipeEnabled
+            this.showInAppBackdrop = false
+            hapticFeedbackEnabledOnCommit = hapticFeedback
+        }
+        var dismissing = false
+        gesture.callbacks = object : MiniSwipeBackCallbacks {
+            override fun canSwipeBack(): Boolean = !dismissing
+
+            override fun onSwipeBackCommitted(dragOffsetX: Float, previewView: View?) {
+                dismissing = true
+                val span = gesture.width.coerceAtLeast(1).toFloat()
+                val duration = MiniTransitions.settleDuration(
+                    remaining = span - card.translationX,
+                    span = span,
+                    fullMs = tokens.motion.pageExitMs.toLong(),
+                    minMs = tokens.motion.minSettleMs.toLong(),
+                )
+                val cancelNow = {
+                    if (dialog.isShowing) {
+                        dialog.window?.setWindowAnimations(0)
+                        dialog.cancel()
+                    }
+                }
+                val easing = MiniTransitions.interpolator(tokens.motion.standardEasing)
+                MiniTransitions.settle(card, horizontal = true, target = span, durationMs = duration, interpolator = easing, onEnd = cancelNow)
+            }
+        }
+        gesture.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+
+            override fun onViewDetachedFromWindow(v: View) {
+                gesture.cancelActiveDrag()
+                MiniTransitions.cancelAndReset(card)
+            }
+        })
+        contentHost.removeView(card)
+        gesture.addView(
+            card,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                cardLp?.height ?: ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        contentHost.addView(gesture, cardLp)
     }
 }
