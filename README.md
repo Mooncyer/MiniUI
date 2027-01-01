@@ -14,14 +14,15 @@ MiniUI 是为 Android 手表设计的 Kotlin 原生 View 组件库，适合在�
 - **零描边弹窗与模板**：`0.1.2` 重制为无描边 `surface` 圆角卡片（`CARD`）+ 系统合成器遮罩（深色 `0.72f`、浅色 `0.50f`）与全屏确认页（`FULLSCREEN`）；`0.1.3` 进一步抽离 `ui.dialog()`、`ui.textField()`、`ui.column()`、`ui.scroll()`、`ui.scrollPage()`、`ui.actionPage()`、`ui.sectionHeader()` 与带前后插槽的 `ui.itemRow()`，减少宿主样板代码并统一圆屏安全区、键盘避让与视觉语言。
 - **轻量动效系统**：`0.1.3` 提供无状态原语 `MiniTransitions`（含 API 23–25 动画开关检测、惰性缓存 `PathInterpolator`、纯 `translationX` 水平推入/滑出、局部内容交叉淡入、可选按压微缩放及 `cancelAndReset()`）、帧合并器 `MiniDragFrame`，以及合成器驱动的弹窗窗口动画（保证 `dialog.dismiss()` 同步无泄漏）；`0.2.0` 修正双页返回、内容淡出与全屏弹窗退场的缓动语义（改用 `standardEasing` / `mini_ease_standard.xml`）并加固连续打断转场时的 Z 序与残留视图清理。
 - **UI/UX 与性能基线**：`header()` 默认最多两行省略号截断并支持 `onTitleClick` 按压反馈；通过 `MiniUiPalette` 复用不可变 `ColorStateList` 与粗体 `Typeface`、零绘制 `GapDrawable`、`MiniGradientDrawable` 原点快路径与常量 Insets 数组，在保持视觉质量的同时降低对象分配与绘制负担；支持深色宿主主题下安全渲染浅色 `MiniTokens.Light`。
-- **可选表冠输入**：提供 `CrownDispatcher`（`STANDARD` 与 `OPPO` 模式），兼容 OPPO Watch `REL_WHEEL` 上报路径。
+- **可选表冠输入**：`0.2.1` 按新规范重构 `CrownDispatcher`（移除 `OPPO` 与 `AXIS_HSCROLL` 回退，新增 `VERTICAL_WHEEL` / `ROTARY_ENCODER`、`fromPlatform()`、边界透传与 `CrownDiagnostics`），优先推荐平台默认滚动，完整资料见[表冠适配资料](docs/crown-adaptation/README.md)。
+- **全栈宿主工具与预见性返回桌面**：`0.2.1` 新增 `MiniSwipeBackLayout`（左缘/全屏右滑返回 + 透明窗口实时拖动预览桌面）、`MiniBackDispatcher`（API 33 `OnBackInvokedCallback` / API 34+ `OnBackAnimationCallback`）、`MiniHomeExit`、`MiniWindowBars`、`MiniDialogHost`、`MiniScrollState`、`MiniThemeHelper`、`MiniHaptics` 与可选 `ui.motionSwitchRow()`；同步内置[手表应用基础开发规范](docs/watch-app-development-guide.md)。
 
 ## 接入
 
 从 [GitHub 发行版](https://github.com/Mooncyer/MiniUI/releases/latest) 获取 Maven 压缩包，将解压出的 `maven/` 目录加入宿主的依赖仓库，再添加：
 
 ```groovy
-dependencies { implementation 'mini.ui:miniui-view:0.2.0' }
+dependencies { implementation 'mini.ui:miniui-view:0.2.1' }
 ```
 
 建议通过 Maven 坐标接入，不要只复制单个 AAR，以免遗漏 Token 依赖。仓库配置、模板/弹窗/动效用法、`RecyclerView` 复用示例、下游迁移边界与 OPPO Watch 表冠接入见[设计与接入指南](docs/design-and-integration.md)。使用或分发前请阅读[许可证](#许可证)。

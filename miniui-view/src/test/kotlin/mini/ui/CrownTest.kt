@@ -4,18 +4,35 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class CrownTest {
-    @Test fun firstFiniteNonzeroAxisWins() {
-        assertEquals(2f, CrownAxes.first(2f, 4f, 6f), 0f)
-        assertEquals(-4f, CrownAxes.first(Float.NaN, -4f, 6f), 0f)
-        assertEquals(6f, CrownAxes.first(-0f, Float.POSITIVE_INFINITY, 6f), 0f)
-        assertEquals(6f, CrownAxes.first(Float.NEGATIVE_INFINITY, 0f, 6f), 0f)
-        assertEquals(0f, CrownAxes.first(0f, 0f, Float.NaN), 0f)
+    @Test fun verticalDeltaRespectsModeAndNeverFallsBackToHorizontal() {
+        assertEquals(2f, CrownAxes.verticalDelta(CrownMode.STANDARD, 2f, 4f, isRotaryEncoder = true), 0f)
+        assertEquals(-4f, CrownAxes.verticalDelta(CrownMode.STANDARD, Float.NaN, -4f, isRotaryEncoder = true), 0f)
+        // 非 SOURCE_ROTARY_ENCODER 不得读取通用 AXIS_SCROLL。
+        assertEquals(0f, CrownAxes.verticalDelta(CrownMode.STANDARD, 0f, -4f, isRotaryEncoder = false), 0f)
+        assertEquals(0f, CrownAxes.verticalDelta(CrownMode.STANDARD, Float.POSITIVE_INFINITY, 0f, isRotaryEncoder = true), 0f)
+
+        assertEquals(3f, CrownAxes.verticalDelta(CrownMode.VERTICAL_WHEEL, 3f, 5f, isRotaryEncoder = true), 0f)
+        assertEquals(0f, CrownAxes.verticalDelta(CrownMode.VERTICAL_WHEEL, 0f, 5f, isRotaryEncoder = true), 0f)
+
+        assertEquals(0f, CrownAxes.verticalDelta(CrownMode.ROTARY_ENCODER, 3f, 5f, isRotaryEncoder = false), 0f)
+        assertEquals(0f, CrownAxes.verticalDelta(CrownMode.ROTARY_ENCODER, 3f, 0f, isRotaryEncoder = true), 0f)
+        assertEquals(-5f, CrownAxes.verticalDelta(CrownMode.ROTARY_ENCODER, 3f, -5f, isRotaryEncoder = true), 0f)
     }
 
-    @Test fun fractionsAndDirectionAccumulateWithoutDrift() {
+    @Test fun fractionsDirectionAndPeekCommitWorkWithoutDrift() {
         val wheel = CrownAccumulator(4f)
-        assertEquals(0, wheel.scrollPixels(0.0625f))
-        assertEquals(-1, wheel.scrollPixels(0.0625f))
+        val first = wheel.peekAndAccumulate(0.0625f) // -0.25px (向上滚动方向 -1)
+        assertEquals(0, first.pixels)
+        assertEquals(-1, first.scrollDirection)
+        // 两次 -0.25 -> -0.50（Math.round(-0.5) == 0），第三次 -0.75 -> -1。
+        val second = wheel.peekAndAccumulate(0.0625f)
+        assertEquals(0, second.pixels)
+        assertEquals(-1, second.scrollDirection)
+        val third = wheel.peekAndAccumulate(0.0625f)
+        assertEquals(-1, third.pixels)
+        assertEquals(-1, third.scrollDirection)
+        wheel.commit(third.pixels) // 余量为 +0.25
+        // 三次反向 +0.25 -> +0.50, +0.75, +1.00（Math.round(0.5) == 1，两次即达 +1）。
         assertEquals(1, (1..3).sumOf { wheel.scrollPixels(-0.0625f) })
     }
 

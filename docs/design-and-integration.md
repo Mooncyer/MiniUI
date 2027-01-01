@@ -21,7 +21,7 @@
 dependencyResolutionManagement {
     repositories {
         maven {
-            url = uri('../miniui-0.2.0/maven')
+            url = uri('../miniui-0.2.1/maven')
             content { includeGroup('mini.ui') }
         }
         google()
@@ -31,7 +31,7 @@ dependencyResolutionManagement {
 ```
 
 ```groovy
-dependencies { implementation 'mini.ui:miniui-view:0.2.0' }
+dependencies { implementation 'mini.ui:miniui-view:0.2.1' }
 ```
 
 默认无主题依赖：MiniRead 可以保留平台 `Theme.Material.NoActionBar`，MiniPic 保留 Material3 与 RecyclerView。在边到边页面用 `ui.page()` 或 `ui.scrollPage()` 作为满窗口容器，避免宿主和 MiniUI 同时处理相同系统栏；已有自己的安全区或沉浸式页面时，直接复用控件即可。测试宿主见 [ConsumerActivity.kt](../consumer-check/src/main/kotlin/mini/ui/consumercheck/ConsumerActivity.kt)。
@@ -90,26 +90,68 @@ class MediaCardAdapter(private val ui: MiniUi) : RecyclerView.Adapter<MediaCardA
 
 主题切换时重新创建组件并恢复宿主状态；不要让 View 成为设置值的唯一来源。程序绑定不应被当作用户变化。操作文案、文件读写、导航、权限、阅读分页和看图缩放仍由 MiniPic / MiniRead 各自实现。
 
-## OPPO Watch 表冠
+## 左滑返回与预见性返回桌面
+
+手表端常无物理返回键，MiniUI `0.2.1` 起内置 `MiniSwipeBackLayout`、`MiniBackDispatcher` 与 `MiniHomeExit`，覆盖应用内子页滑动返回与**根页面右滑实时预览桌面**：
+
+1. **透明窗口实时预览桌面（API 23–33 主方案，亦可在 API 34+ 显式启用）**：
+   - 将宿主 Activity 主题继承自 `MiniUiWindowTranslucent`（或浅色 `MiniUiWindowTranslucentLight`），其设置 `windowIsTranslucent="true"`、`windowBackground="@android:color/transparent"`。
+   - **重要约束**：API 26+ 使用透明窗口时请勿在 Manifest 锁定 `screenOrientation`。
+   - 保持 `MiniSwipeBackLayout` 背景透明，由各子页面自身绘制不透明 `tokens.colors.background`。根页面右滑时，`MiniSwipeBackLayout` 平移根视图露出后方真实桌面；松手达阈值或满足轻扫速度后平滑滑出至 `width`，再回调 `MiniHomeExit.finishWithoutTransition(activity)` 避免叠加系统二次退出动画。
+2. **系统预测返回模式（API 34+ 推荐）**：
+   - 不使用透明窗口（零额外过度绘制），根页面调用 `backDispatcher.sync(shouldIntercept = false)` 注销回调，交由 Android 14+ 系统原生驱动预测返回桌面；子页面注册 `OnBackAnimationCallback` 桥接 `MiniBackProgressListener` 实时驱动页内预览。
 
 ```kotlin
-private val crown = CrownDispatcher(CrownMode.OPPO, pixelsPerUnit = 4f)
-// 如需按 dp 而非裸像素校准灵敏度，可使用：
-// private val crown = CrownDispatcher.fromDp(CrownMode.OPPO, context, dpPerUnit = 2f)
-
-// 挂载或切换页面时，将 target 指向当前可滚动的 View。
-// 不再处理表冠事件时，将 target 设为 null。
-override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-    if (crown.dispatch(event)) return true
-    return super.dispatchGenericMotionEvent(event)
+val swipeRoot = MiniSwipeBackLayout(this, tokens).apply {
+    fullScreenSwipeEnabled = true
+    callbacks = object : MiniSwipeBackCallbacks {
+        override fun canSwipeBack(): Boolean = hasBackStack()
+        override fun resolveBackPreview(): View? = cachedPreviousPage()
+        override fun onSwipeBackCommitted(dragOffsetX: Float, previewView: View?) {
+            navigateBack(dragOffsetX)
+        }
+        override fun canSwipeToHome(): Boolean = !hasBackStack()
+        override fun onSwipeToHomeCommitted(dragOffsetX: Float) {
+            MiniHomeExit.finishWithoutTransition(this@MainActivity)
+        }
+    }
 }
 ```
 
-OWW211 的表冠底层上报 `REL_WHEEL`，需在 Activity 默认分派前读取 `ACTION_SCROLL`。`OPPO` 模式取 `VSCROLL → SCROLL → HSCROLL` 的首个非零有限值并统一映射为纵向 `scrollBy(0, pixels)`（兼容部分手表固件把旋钮映射为横向轴的情况），不强制 `SOURCE_ROTARY_ENCODER`；在通用设备上默认用 `STANDARD`，要求 `SOURCE_ROTARY_ENCODER` 与 `AXIS_SCROLL`，注意 **`STANDARD` 仅在 API 26+ 生效（API 23–25 下始终返回 `false`）**。
+## 宿主全栈工具
 
-不要在整个应用永久启用兼容拦截：只注册当前明确需要滚动的目标（适用于 `ScrollView` / `RecyclerView` 等响应 `scrollBy(0, y)` 的视图，**不适用于 `ListView`**），`OPPO` 模式也可能看到鼠标滚轮事件。`CrownDispatcher` 内部以弱引用持有 `target` 以降低泄漏风险，但离开页面或弹窗遮挡时仍应主动将 `target` 设为 `null` 以防误滚。建议在自定义阅读/看图手势之前决定由谁处理当前页面；同一输入只由一处消费。
+- **`MiniWindowBars`**：封装 API 23–36 透明系统栏、对比度遮罩关闭与 `setContentView()` 后的安全外观更新（规避 Android 11 过早读取 `window.insetsController` 崩溃）。
+- **`MiniDialogHost`**：单实例管理 `activeDialog`，展示前关闭旧窗、销毁时先置空监听防止 `WindowLeaked`，并通过 `onActiveChanged` 回调自动暂停/恢复表冠分发。
+- **`MiniScrollState`**：动态重建 `ScrollView` 时设置 `isSaveEnabled = false` 并以一次性 `OnPreDrawListener` 安全恢复滚动位置。
+- **`MiniThemeHelper`**：提供 `MiniThemeMode`（`DARK` / `LIGHT` / `SYSTEM`）、`wrapWidgetContext()`（搭配 `MiniUiDarkWidgets` / `MiniUiLightWidgets` 保持文本选择手柄与 ActionMode 主题一致）及 `wrapLocaleContext()`（应用内语言切换）。
+- **`ui.motionSwitchRow()`**：基于 `MiniTokens.motion` 自绘的可选开关行，保证跨 ROM 动效一致并保留原生 `Switch` 无障碍语义；原 `ui.switchRow()` 保持不变。
+- **`MiniHaptics.tap(view)`**：静默 `VIRTUAL_KEY` 轻触反馈。
 
-当有效事件交给当前已附着、可见的目标时，即使增量还不足一像素或已经滚到边缘也会消费，避免进入不兼容的 WearVision 路径。切换目标和灵敏度会清空累计值。`pixelsPerUnit = 4f` 单位为物理像素，仅是样例起点，不是设备校准常量；跨 DPI 可改用 `CrownDispatcher.fromDp()`。库不注入 `uses-library` 或任何权限；宿主可选声明 `com.google.android.wearable` 不能替代输入拦截。机械旋钮必须在真机验收，`adb shell input roll` 不是等效输入。
+## 表冠适配（旋钮 / Rotary）
+
+**先测事实 → 优先平台默认滚动 → 确有需要再自定义接管。** 完整指南、OWW211 实测档案与 Coding Agent 工作流见 [表冠适配资料索引](crown-adaptation/README.md)。
+
+1. **不要凭“表冠”名称假定输入源**：部分设备（如 OWW211 `OWW211_11_A.142` 的 `pixart_pat9125`）以 `EV_REL / REL_WHEEL` 上报，Android 归类为 `SOURCE_MOUSE (0x2002)` + `ACTION_SCROLL` + `AXIS_VSCROLL`，而非 `SOURCE_ROTARY_ENCODER + AXIS_SCROLL`。
+2. **优先使用标准滚动容器默认处理**：对常规纵向 `ScrollView` / `RecyclerView`，先保持指针命中区域稳定（避免动态高度状态文本挤出目标）并验证平台默认滚动；若满足需求，不要在 Activity 根层重复消费。
+3. **确需自定义接管时使用重构后的 `CrownDispatcher`**：
+
+```kotlin
+// 方式一：参考平台默认滚轮因子（API 26+ 使用 getScaledVerticalScrollFactor）
+private val crown = CrownDispatcher.fromPlatform(this, CrownMode.STANDARD)
+// 方式二：按 dp 或实测倍率作为起步值（最终手感须在真机校准）
+// private val crown = CrownDispatcher.fromDp(CrownMode.VERTICAL_WHEEL, this, dpPerUnit = 1f)
+
+override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
+    crown.dispatch(event) || super.dispatchGenericMotionEvent(event)
+```
+
+自 `0.2.1` 起，`CrownMode.OPPO` 已移除，改为：
+
+- `CrownMode.STANDARD`：读取非零有限 `AXIS_VSCROLL`；仅在 `isFromSource(SOURCE_ROTARY_ENCODER)` 时读取 `AXIS_SCROLL`；**绝不回退 `AXIS_HSCROLL`**。
+- `CrownMode.VERTICAL_WHEEL`：仅读取 `AXIS_VSCROLL`。
+- `CrownMode.ROTARY_ENCODER`：仅在 `SOURCE_ROTARY_ENCODER` 下读取 `AXIS_SCROLL`。
+
+边界与消费规则：无目标、目标已分离/不可见或 `!target.canScrollVertically(direction)` 时**清空余量并返回 `false`**，不再无条件吞掉边界事件。仅当目标仍可沿该方向滚动且处于子像素累积阶段时保留余量并返回 `true`。调试排查可使用 `CrownDiagnostics.describe(event)`（默认不打印任何日志）；**不要在正式构建中逐条输出高频表冠日志，也不要在代码或脚本中固化 Linux `eventN` 节点编号。** 库不注入 `<uses-library android:required="false" />` 或任何权限；最终验收须使用实体表冠正/反慢速与连续旋转（`adb shell input roll` 不等价）。
 
 ## 适配新渲染器
 

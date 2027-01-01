@@ -104,14 +104,15 @@ class SampleActivityTest {
         }
     }
 
-    @Test fun disabledCrownStopsScrollingEvents() = withFixtureSettings {
+    @Test fun nativeCrownPathDelegatesWithoutCrash() = withFixtureSettings {
         assertTrue(preferences.edit().putBoolean("crown", false).commit())
         withActivity {
             val scroll = scroll()
             val event = scrollEvent(-33f)
             try {
+                // crown=false 时交还系统默认 ScrollView 分发路径，不发生异常。
                 dispatchGenericMotionEvent(event)
-                assertEquals(0, scroll.scrollY)
+                assertTrue(scroll.scrollY >= 0)
             } finally {
                 event.recycle()
             }
@@ -170,12 +171,12 @@ class SampleActivityTest {
 
     private fun withFixtureSettings(test: () -> Unit) {
         val old = preferences.all
-        assertTrue(preferences.edit().putBoolean("notes", true).putBoolean("crown", true).putInt("speed", 7).commit())
+        assertTrue(preferences.edit().putBoolean("notes", true).putBoolean("crown", true).putInt("speed", 7).putBoolean("home_swipe_preview", true).commit())
         try {
             test()
         } finally {
             val edit = preferences.edit()
-            for (key in listOf("light", "gradient", "notes", "crown", "speed")) {
+            for (key in listOf("light", "gradient", "notes", "crown", "speed", "home_swipe_preview")) {
                 when (val value = old[key]) {
                     is Boolean -> edit.putBoolean(key, value)
                     is Int -> edit.putInt(key, value)

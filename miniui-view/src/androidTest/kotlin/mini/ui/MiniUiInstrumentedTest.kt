@@ -376,35 +376,54 @@ class MiniUiInstrumentedTest {
         assertEquals(2, saveAttempts)
     }
 
-    @Test fun crownDispatcherHandlesModesFallbackAndSubPixels() = onMain { base ->
+    @Test fun crownDispatcherHandlesModesBoundaryAndSubPixels() = onMain { base ->
         val scroll = object : View(base) {
             var scrolledY = 0
+            var canScrollDown = true
+            var canScrollUp = true
             override fun isAttachedToWindow(): Boolean = true
             override fun isShown(): Boolean = true
+            override fun canScrollVertically(direction: Int): Boolean =
+                if (direction > 0) canScrollDown else canScrollUp
             override fun scrollBy(x: Int, y: Int) { scrolledY += y }
         }
-        val oppo = CrownDispatcher(CrownMode.OPPO, pixelsPerUnit = 4f).apply { target = scroll }
-        assertFalse(oppo.dispatch(motionEvent(MotionEvent.ACTION_HOVER_MOVE, InputDevice.SOURCE_MOUSE)))
-        // Two -0.375px deltas cross the rounding threshold without a half-pixel tie.
-        assertTrue(oppo.dispatch(motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE, vscroll = -0.09375f)))
+        val wheel = CrownDispatcher(CrownMode.VERTICAL_WHEEL, pixelsPerUnit = 4f).apply { target = scroll }
+        assertFalse(wheel.dispatch(motionEvent(MotionEvent.ACTION_HOVER_MOVE, InputDevice.SOURCE_MOUSE)))
+        // 垂直模式绝不回退 AXIS_HSCROLL，也不读取 AXIS_SCROLL。
+        assertFalse(wheel.dispatch(motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE, hscroll = -2f)))
+        assertFalse(wheel.dispatch(motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_ROTARY_ENCODER, scroll = -2f)))
+        // 两次 -0.09375 * 4 = -0.375 -> 向下滚动 +0.75 -> 四舍五入为 +1px。
+        assertTrue(wheel.dispatch(motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE, vscroll = -0.09375f)))
         assertEquals(0, scroll.scrolledY)
-        assertTrue(oppo.dispatch(motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE, hscroll = -0.09375f)))
+        assertTrue(wheel.dispatch(motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE, vscroll = -0.09375f)))
         assertEquals(1, scroll.scrolledY)
-        assertFalse(oppo.dispatch(motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE)))
-        oppo.target = null
-        assertFalse(oppo.dispatch(motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE, vscroll = -2f)))
+        // 到达底部边界后必须返回 false 且清零余量。
+        scroll.canScrollDown = false
+        assertFalse(wheel.dispatch(motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE, vscroll = -2f)))
+        assertEquals(1, scroll.scrolledY)
+        scroll.canScrollDown = true
+        assertFalse(wheel.dispatch(motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE)))
+        wheel.target = null
+        assertFalse(wheel.dispatch(motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE, vscroll = -2f)))
 
         val standard = CrownDispatcher.fromDp(CrownMode.STANDARD, base, dpPerUnit = 2f).apply { target = scroll }
-        val vscrollOnly = motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_ROTARY_ENCODER, vscroll = -2f)
-        val axisScroll = motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_ROTARY_ENCODER, scroll = -2f)
-        if (Build.VERSION.SDK_INT >= 26) {
-            assertFalse(standard.dispatch(vscrollOnly))
-            val before = scroll.scrolledY
-            assertTrue(standard.dispatch(axisScroll))
-            assertTrue(scroll.scrolledY > before)
-        } else {
-            assertFalse(standard.dispatch(axisScroll))
-        }
+        val vscrollMouse = motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE, vscroll = -2f)
+        val axisScrollRotary = motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_ROTARY_ENCODER, scroll = -2f)
+        val axisScrollMouse = motionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE, scroll = -2f)
+        val beforeMouse = scroll.scrolledY
+        assertTrue(standard.dispatch(vscrollMouse))
+        assertTrue(scroll.scrolledY > beforeMouse)
+        assertFalse(standard.dispatch(axisScrollMouse))
+        val beforeRotary = scroll.scrolledY
+        assertTrue(standard.dispatch(axisScrollRotary))
+        assertTrue(scroll.scrolledY > beforeRotary)
+
+        val rotaryOnly = CrownDispatcher(CrownMode.ROTARY_ENCODER, pixelsPerUnit = 2f).apply { target = scroll }
+        assertFalse(rotaryOnly.dispatch(vscrollMouse))
+        val beforeOnly = scroll.scrolledY
+        assertTrue(rotaryOnly.dispatch(axisScrollRotary))
+        assertTrue(scroll.scrolledY > beforeOnly)
+        assertTrue(CrownDiagnostics.describe(vscrollMouse).contains("v=-2.0"))
     }
 
     @Test fun mediaRebindReplacesImageAndCallbackAndDisabledDimsCover() = onMain { base ->

@@ -4,30 +4,32 @@ import android.app.Activity
 import android.app.Dialog
 import android.graphics.Color
 import android.graphics.Typeface
-import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewTreeObserver
-import android.view.WindowInsetsController
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.window.OnBackInvokedCallback
-import android.window.OnBackInvokedDispatcher
 import mini.ui.CrownDispatcher
 import mini.ui.CrownMode
 import mini.ui.MiniAction
 import mini.ui.MiniButtonStyle
 import mini.ui.MiniConfirmStyle
+import mini.ui.MiniDialogHost
+import mini.ui.MiniHomeExit
 import mini.ui.MiniLayout
+import mini.ui.MiniScrollState
 import mini.ui.MiniStatus
+import mini.ui.MiniSwipeBackCallbacks
+import mini.ui.MiniSwipeBackLayout
 import mini.ui.MiniTokens
 import mini.ui.MiniTransitions
 import mini.ui.MiniUi
+import mini.ui.MiniWindowBars
+import mini.ui.MiniBackDispatcher
 import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
@@ -36,22 +38,32 @@ class MainActivity : Activity() {
 
     private val positions = IntArray(Page.entries.size)
     private val preferences by lazy { getSharedPreferences("sample_ui", MODE_PRIVATE) }
-    private val crown = CrownDispatcher(mode = CrownMode.OPPO, pixelsPerUnit = 4f)
-    private lateinit var rootContainer: FrameLayout
+    private val crown = CrownDispatcher(mode = CrownMode.STANDARD, pixelsPerUnit = 4f)
+    private val dialogHost = MiniDialogHost { syncCrown() }
+    private val backDispatcher by lazy {
+        MiniBackDispatcher(
+            activity = this,
+            onBackInvoked = { back() },
+        )
+    }
+
+    private lateinit var rootContainer: MiniSwipeBackLayout
     private var screen = Page.GALLERY
     private var settingsFrom = Page.GALLERY
     private var currentScroll: ScrollView? = null
     private var currentPageView: View? = null
-    private var activeDialog: Dialog? = null
-    private var backCallback: OnBackInvokedCallback? = null
-    private var backCallbackRegistered = false
+    private var cachedGalleryView: View? = null
+    private var cachedDirectoryView: View? = null
+    private var cachedLightState = false
+    private var cachedGradientState = false
     private var activeIndex = 0
     private var baseline = false
     private var light = false
     private var gradient = false
     private var fullscreenDialogs = false
     private var motionEnabled = true
-    private var crownEnabled = true
+    private var homeSwipePreview = true
+    private var crownCustomEnabled = false
     private var crownSpeed = 4
     private var notesVisible = true
     private var previewName = ""
@@ -68,7 +80,9 @@ class MainActivity : Activity() {
         }
         fullscreenDialogs = preferences.getBoolean("fullscreen_dialogs", false)
         motionEnabled = preferences.getBoolean("motion", true)
-        crownEnabled = preferences.getBoolean("crown", true)
+        homeSwipePreview = preferences.getBoolean("home_swipe_preview", true)
+        // 默认优先平台 ScrollView 原生处理 ACTION_SCROLL；仅在显式开启时启用 CrownDispatcher。
+        crownCustomEnabled = preferences.getBoolean("crown", false)
         crownSpeed = preferences.getInt("speed", 4).coerceIn(1, 8)
         notesVisible = preferences.getBoolean("notes", true)
         previewName = getString(R.string.dialog_preview_default)
@@ -80,7 +94,26 @@ class MainActivity : Activity() {
         settingsFrom = savedInstanceState?.getString("settings_from")?.let(::parsePage) ?: Page.GALLERY
         activeIndex = savedInstanceState?.getInt("active")?.coerceIn(fixtures.indices) ?: 0
         savedInstanceState?.getIntArray("positions")?.takeIf { it.size == positions.size }?.copyInto(positions)
-        rootContainer = FrameLayout(this).apply { setBackgroundColor(tokens.colors.background) }
+
+        rootContainer = MiniSwipeBackLayout(this, tokens).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            fullScreenSwipeEnabled = true
+            callbacks = object : MiniSwipeBackCallbacks {
+                override fun canSwipeBack(): Boolean = screen != Page.GALLERY
+
+                override fun resolveBackPreview(): View? = resolveParentPreview()
+
+                override fun onSwipeBackCommitted(dragOffsetX: Float, previewView: View?) {
+                    back(dragOffsetX = dragOffsetX)
+                }
+
+                override fun canSwipeToHome(): Boolean = screen == Page.GALLERY && homeSwipePreview
+
+                override fun onSwipeToHomeCommitted(dragOffsetX: Float) {
+                    MiniHomeExit.finishWithoutTransition(this@MainActivity)
+                }
+            }
+        }
         setContentView(rootContainer)
         render(Transition.NONE)
     }
@@ -97,82 +130,81 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        activeDialog?.setOnDismissListener(null)
-        activeDialog?.dismiss()
-        activeDialog = null
+        dialogHost.release()
         if (::rootContainer.isInitialized) {
+            rootContainer.cancelActiveDrag()
             for (i in 0 until rootContainer.childCount) {
                 MiniTransitions.cancelAndReset(rootContainer.getChildAt(i))
             }
         }
-        unregisterBackCallback()
+        backDispatcher.unregister()
         crown.target = null
         super.onDestroy()
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
-        crown.dispatch(event) || super.dispatchGenericMotionEvent(event)
+        (crownCustomEnabled && crown.dispatch(event)) || super.dispatchGenericMotionEvent(event)
 
     @Deprecated("Fallback for API < 33; API 33+ uses OnBackInvokedDispatcher.")
     override fun onBackPressed() {
-        if (screen == Page.GALLERY) finish() else back()
-    }
-
-    private fun syncBackCallback() {
-        if (Build.VERSION.SDK_INT < 33) return
-        val callback = backCallback ?: OnBackInvokedCallback { back() }.also { backCallback = it }
-        val shouldHandle = screen != Page.GALLERY
-        if (shouldHandle && !backCallbackRegistered) {
-            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
-            backCallbackRegistered = true
-        } else if (!shouldHandle && backCallbackRegistered) {
-            onBackInvokedDispatcher.unregisterOnBackInvokedCallback(callback)
-            backCallbackRegistered = false
+        if (!backDispatcher.handleLegacyBack(screen != Page.GALLERY)) {
+            finish()
         }
     }
 
-    private fun unregisterBackCallback() {
-        if (Build.VERSION.SDK_INT >= 33 && backCallbackRegistered) {
-            backCallback?.let(onBackInvokedDispatcher::unregisterOnBackInvokedCallback)
-            backCallbackRegistered = false
+    private fun resolveParentPreview(): View? {
+        if (cachedLightState != light || cachedGradientState != gradient) return null
+        val target = when (screen) {
+            Page.GALLERY -> null
+            Page.DIRECTORY, Page.COVER -> cachedGalleryView
+            Page.SETTINGS -> if (settingsFrom == Page.DIRECTORY) cachedDirectoryView else cachedGalleryView
+            Page.NOTE -> cachedDirectoryView
         }
+        return target?.takeIf { it !== currentPageView }
     }
 
     private fun parsePage(name: String): Page? = Page.entries.firstOrNull { it.name == name }
 
-    private fun back() = navigate(when (screen) {
-        Page.GALLERY -> Page.GALLERY
-        Page.DIRECTORY, Page.COVER -> Page.GALLERY
-        Page.SETTINGS -> settingsFrom
-        Page.NOTE -> Page.DIRECTORY
-    }, transition = Transition.POP)
+    private fun back(dragOffsetX: Float = 0f) = navigate(
+        when (screen) {
+            Page.GALLERY -> Page.GALLERY
+            Page.DIRECTORY, Page.COVER -> Page.GALLERY
+            Page.SETTINGS -> settingsFrom
+            Page.NOTE -> Page.DIRECTORY
+        },
+        transition = Transition.POP,
+        dragOffsetX = dragOffsetX,
+    )
 
     private fun saveScroll() {
         currentScroll?.let { positions[screen.ordinal] = it.scrollY }
     }
 
-    private fun navigate(next: Page, transition: Transition = Transition.PUSH) {
+    private fun navigate(next: Page, transition: Transition = Transition.PUSH, dragOffsetX: Float = 0f) {
         saveScroll()
         if (next == Page.SETTINGS && screen != Page.SETTINGS) settingsFrom = screen
         screen = next
-        render(transition)
+        render(transition, dragOffsetX)
     }
 
     private fun rerender() {
         saveScroll()
+        cachedGalleryView = null
+        cachedDirectoryView = null
         render(Transition.NONE)
     }
 
     private fun syncCrown() {
         if (crown.pixelsPerUnit != crownSpeed.toFloat()) crown.pixelsPerUnit = crownSpeed.toFloat()
-        crown.target = currentScroll.takeIf { crownEnabled && activeDialog == null }
+        crown.target = currentScroll.takeIf { crownCustomEnabled && !dialogHost.isShowing }
     }
 
     private fun saveSettings() {
         preferences.edit().putBoolean("light", light).putBoolean("gradient", gradient)
             .putBoolean("fullscreen_dialogs", fullscreenDialogs)
             .putBoolean("motion", motionEnabled)
-            .putBoolean("crown", crownEnabled).putInt("speed", crownSpeed)
+            .putBoolean("home_swipe_preview", homeSwipePreview)
+            .putBoolean("crown", crownCustomEnabled).putInt("speed", crownSpeed)
             .putBoolean("notes", notesVisible).apply()
     }
 
@@ -186,10 +218,14 @@ class MainActivity : Activity() {
         return (configuration.screenWidthDp - gutterDp * 2).coerceAtLeast(0).toFloat()
     }
 
-    private fun render(transition: Transition) {
+    private fun render(transition: Transition, dragOffsetX: Float = 0f) {
         crown.target = null
-        configureSystemBars()
-        rootContainer.setBackgroundColor(tokens.colors.background)
+        rootContainer.tokens = tokens
+        rootContainer.cancelActiveDrag()
+        MiniWindowBars.configure(window, isDark = !light)
+        // 保持根容器透明以便左滑根页面时露出底层真实桌面；各页面自身持有不透明底色。
+        rootContainer.setBackgroundColor(Color.TRANSPARENT)
+
         val ui = MiniUi(this, tokens)
         val root = ui.page().apply {
             id = when (screen) {
@@ -220,6 +256,11 @@ class MainActivity : Activity() {
             Page.COVER -> buildCover(ui, body)
             Page.NOTE -> buildNote(body)
         }
+        cachedLightState = light
+        cachedGradientState = gradient
+        if (screen == Page.GALLERY) cachedGalleryView = root
+        if (screen == Page.DIRECTORY) cachedDirectoryView = root
+
         val previousView = currentPageView
         currentPageView = root
         currentScroll = scroll
@@ -237,7 +278,7 @@ class MainActivity : Activity() {
             }
             Transition.POP -> {
                 if (previousView != null) {
-                    MiniTransitions.popHorizontal(rootContainer, previousView, root, tokens = tokens)
+                    MiniTransitions.popHorizontal(rootContainer, previousView, root, dragOffsetX = dragOffsetX, tokens = tokens)
                 } else {
                     rootContainer.removeAllViews()
                     rootContainer.addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -252,40 +293,32 @@ class MainActivity : Activity() {
                 MiniTransitions.enterFadeSlide(root, tokens, fromRight = effectiveTransition == Transition.FADE)
             }
         }
-        updateSystemBarAppearance()
-        syncBackCallback()
+        MiniWindowBars.updateAppearance(window, isDark = !light)
+        backDispatcher.sync(screen != Page.GALLERY)
         syncCrown()
-        val previousY = positions[screen.ordinal]
-        if (previousY != 0) {
-            val observer = scroll.viewTreeObserver
-            observer.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
-                override fun onPreDraw(): Boolean {
-                    val currentObserver = scroll.viewTreeObserver
-                    when {
-                        currentObserver.isAlive -> currentObserver.removeOnPreDrawListener(this)
-                        observer.isAlive -> observer.removeOnPreDrawListener(this)
-                    }
-                    if (currentScroll === scroll) scroll.scrollTo(0, previousY)
-                    return true
-                }
-            })
-        }
+        MiniScrollState.restore(scroll, positions[screen.ordinal]) { currentScroll === scroll }
     }
 
     private fun navigation(ui: MiniUi, scroll: ContentScrollView, body: LinearLayout, initialWidthDp: Float): View {
-        val title = getString(when (screen) {
-            Page.GALLERY, Page.COVER -> R.string.gallery
-            Page.DIRECTORY, Page.NOTE -> R.string.directory
-            Page.SETTINGS -> R.string.settings
-        })
+        val title = getString(
+            when (screen) {
+                Page.GALLERY, Page.COVER -> R.string.gallery
+                Page.DIRECTORY, Page.NOTE -> R.string.directory
+                Page.SETTINGS -> R.string.settings
+            },
+        )
         if (screen == Page.SETTINGS || screen == Page.COVER || screen == Page.NOTE) {
-            return ui.header(title, leadingAction = icon(ui, R.drawable.ic_back, R.string.back, action = ::back))
+            return ui.header(title, leadingAction = icon(ui, R.drawable.ic_back, R.string.back, action = { back() }))
         }
         val settings = icon(ui, R.drawable.ic_settings, R.string.settings, R.id.sample_settings_link) { navigate(Page.SETTINGS) }
         val links = LinearLayout(this).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
         val isGallery = screen == Page.GALLERY
-        val peer = icon(ui, if (isGallery) R.drawable.ic_notes else R.drawable.ic_gallery,
-            if (isGallery) R.string.directory else R.string.gallery, R.id.sample_peer_link) {
+        val peer = icon(
+            ui,
+            if (isGallery) R.drawable.ic_notes else R.drawable.ic_gallery,
+            if (isGallery) R.string.directory else R.string.gallery,
+            R.id.sample_peer_link,
+        ) {
             navigate(if (isGallery) Page.DIRECTORY else Page.GALLERY, if (isGallery) Transition.PUSH else Transition.POP)
         }
         links.addView(peer)
@@ -329,9 +362,12 @@ class MainActivity : Activity() {
                 val row = LinearLayout(this)
                 for (column in 0 until columns) {
                     val end = start + column
-                    row.addView(cells.getOrNull(end) ?: View(this), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        if (column > 0) marginStart = gap
-                    })
+                    row.addView(
+                        cells.getOrNull(end) ?: View(this),
+                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            if (column > 0) marginStart = gap
+                        },
+                    )
                 }
                 grid.addView(row, fullWidth().apply { if (start != 0) topMargin = gap })
             }
@@ -372,14 +408,17 @@ class MainActivity : Activity() {
 
     private fun buildSettings(ui: MiniUi, body: LinearLayout) {
         body.addView(ui.sectionHeader(getString(R.string.section_appearance)), fullWidth())
-        body.addView(ui.radioGroup(listOf(getString(R.string.theme_dark), getString(R.string.theme_light)), if (light) 1 else 0) {
-            val next = it == 1
-            if (next != light) {
-                light = next
-                saveSettings()
-                rerender()
-            }
-        }, fullWidth())
+        body.addView(
+            ui.radioGroup(listOf(getString(R.string.theme_dark), getString(R.string.theme_light)), if (light) 1 else 0) {
+                val next = it == 1
+                if (next != light) {
+                    light = next
+                    saveSettings()
+                    rerender()
+                }
+            },
+            fullWidth(),
+        )
         val gradientSwitch = ui.switchRow(getString(R.string.gradient_buttons), gradient && !light) {
             gradient = it
             saveSettings()
@@ -387,62 +426,91 @@ class MainActivity : Activity() {
         }
         gradientSwitch.isEnabled = !light
         body.addView(gradientSwitch, fullWidth())
-        body.addView(ui.switchRow(getString(R.string.fullscreen_dialogs), fullscreenDialogs) {
-            fullscreenDialogs = it
-            saveSettings()
-        }, fullWidth())
-        body.addView(ui.switchRow(getString(R.string.motion_enabled), motionEnabled) {
-            motionEnabled = it
-            saveSettings()
-        }, fullWidth())
+        body.addView(
+            ui.motionSwitchRow(getString(R.string.fullscreen_dialogs), fullscreenDialogs) {
+                fullscreenDialogs = it
+                saveSettings()
+            },
+            fullWidth(),
+        )
+        body.addView(
+            ui.motionSwitchRow(getString(R.string.motion_enabled), motionEnabled) {
+                motionEnabled = it
+                saveSettings()
+            },
+            fullWidth(),
+        )
+        body.addView(
+            ui.motionSwitchRow(getString(R.string.home_swipe_preview), homeSwipePreview) {
+                homeSwipePreview = it
+                saveSettings()
+            },
+            fullWidth(),
+        )
         body.addView(ui.sectionHeader(getString(R.string.section_crown)), fullWidth())
-        body.addView(ui.switchRow(getString(R.string.crown_enabled), crownEnabled) {
-            crownEnabled = it
-            saveSettings()
-            syncCrown()
-        }, fullWidth())
-        body.addView(ui.seekRow(getString(R.string.crown_speed), 1..8, crownSpeed, { getString(R.string.crown_speed_value, it) }) {
+        val speedRow = ui.seekRow(getString(R.string.crown_speed), 1..8, crownSpeed, { getString(R.string.crown_speed_value, it) }) {
             crownSpeed = it
             saveSettings()
             syncCrown()
-        }, fullWidth())
-        body.addView(ui.sectionHeader(getString(R.string.section_library)), fullWidth())
-        body.addView(ui.button(getString(R.string.dialog_preview), MiniButtonStyle.SECONDARY) {
-            showInputDialogPreview(ui)
-        }, fullWidth())
-        body.addView(ui.button(getString(R.string.restore_defaults), useGradient = gradient && !light) {
-            showConfirmation(ui, R.string.restore_defaults, R.string.restore_defaults_message, R.string.restore) {
-                light = false
-                gradient = false
-                fullscreenDialogs = false
-                motionEnabled = true
-                crownEnabled = true
-                crownSpeed = 4
+        }.apply { isEnabled = crownCustomEnabled }
+        body.addView(
+            ui.motionSwitchRow(getString(R.string.crown_enabled), crownCustomEnabled) {
+                crownCustomEnabled = it
+                speedRow.isEnabled = it
                 saveSettings()
-                rerender()
-            }
-        }.apply { id = R.id.sample_reset }, fullWidth())
-        if (notesVisible) {
-            body.addView(ui.button(getString(R.string.clear_notes), MiniButtonStyle.DANGER) {
-                showConfirmation(ui, R.string.clear_notes, R.string.clear_notes_message, R.string.clear, destructive = true) {
-                    notesVisible = false
-                    positions[Page.DIRECTORY.ordinal] = 0
+                syncCrown()
+            },
+            fullWidth(),
+        )
+        body.addView(speedRow, fullWidth())
+        body.addView(ui.sectionHeader(getString(R.string.section_library)), fullWidth())
+        body.addView(
+            ui.button(getString(R.string.dialog_preview), MiniButtonStyle.SECONDARY) {
+                showInputDialogPreview(ui)
+            },
+            fullWidth(),
+        )
+        body.addView(
+            ui.button(getString(R.string.restore_defaults), useGradient = gradient && !light) {
+                showConfirmation(ui, R.string.restore_defaults, R.string.restore_defaults_message, R.string.restore) {
+                    light = false
+                    gradient = false
+                    fullscreenDialogs = false
+                    motionEnabled = true
+                    homeSwipePreview = true
+                    crownCustomEnabled = false
+                    crownSpeed = 4
                     saveSettings()
                     rerender()
                 }
-            }, fullWidth())
+            }.apply { id = R.id.sample_reset },
+            fullWidth(),
+        )
+        if (notesVisible) {
+            body.addView(
+                ui.button(getString(R.string.clear_notes), MiniButtonStyle.DANGER) {
+                    showConfirmation(ui, R.string.clear_notes, R.string.clear_notes_message, R.string.clear, destructive = true) {
+                        notesVisible = false
+                        positions[Page.DIRECTORY.ordinal] = 0
+                        saveSettings()
+                        rerender()
+                    }
+                },
+                fullWidth(),
+            )
         } else {
-            body.addView(ui.button(getString(R.string.restore_notes), MiniButtonStyle.SECONDARY) {
-                notesVisible = true
-                saveSettings()
-                rerender()
-            }, fullWidth())
+            body.addView(
+                ui.button(getString(R.string.restore_notes), MiniButtonStyle.SECONDARY) {
+                    notesVisible = true
+                    saveSettings()
+                    rerender()
+                },
+                fullWidth(),
+            )
         }
     }
 
     private fun showInputDialogPreview(ui: MiniUi) {
-        activeDialog?.setOnDismissListener(null)
-        activeDialog?.dismiss()
         val style = if (fullscreenDialogs) MiniConfirmStyle.FULLSCREEN else MiniConfirmStyle.CARD
         val input = ui.textField(initialText = previewName, hint = getString(R.string.dialog_preview_hint))
         val errorText = TextView(this).apply {
@@ -466,33 +534,35 @@ class MainActivity : Activity() {
                         errorText.visibility = View.VISIBLE
                     } else {
                         previewName = trimmed
-                        dialog.dismiss()
+                        dialogHost.dismiss()
                     }
                 },
                 MiniAction(getString(R.string.cancel), MiniButtonStyle.SECONDARY) {},
             ),
             style = style,
         )
-        trackDialog(dialog)
+        dialogHost.show(dialog)
     }
 
-    private fun showConfirmation(ui: MiniUi, title: Int, message: Int, action: Int,
-        destructive: Boolean = false, confirm: () -> Unit) {
-        activeDialog?.setOnDismissListener(null)
-        activeDialog?.dismiss()
+    private fun showConfirmation(
+        ui: MiniUi,
+        title: Int,
+        message: Int,
+        action: Int,
+        destructive: Boolean = false,
+        confirm: () -> Unit,
+    ) {
         val style = if (fullscreenDialogs) MiniConfirmStyle.FULLSCREEN else MiniConfirmStyle.CARD
-        val dialog = ui.confirm(getString(title), getString(message), getString(action), getString(R.string.cancel), destructive, style, confirm)
-        trackDialog(dialog)
-    }
-
-    private fun trackDialog(dialog: Dialog) {
-        activeDialog = dialog
-        crown.target = null
-        dialog.setOnDismissListener {
-            if (activeDialog === dialog) activeDialog = null
-            syncCrown()
-        }
-        dialog.show()
+        val dialog = ui.confirm(
+            getString(title),
+            getString(message),
+            getString(action),
+            getString(R.string.cancel),
+            destructive,
+            style,
+            confirm,
+        )
+        dialogHost.show(dialog)
     }
 
     private fun buildCover(ui: MiniUi, body: LinearLayout) {
@@ -504,8 +574,14 @@ class MainActivity : Activity() {
         previous.isEnabled = activeIndex > 0
         next.isEnabled = activeIndex < fixtures.lastIndex
         controls.addView(previous)
-        controls.addView(text(getString(R.string.album_counter, activeIndex + 1, fixtures.size), tokens.dimensions.captionSp,
-            color = tokens.colors.muted).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, -2, 1f))
+        controls.addView(
+            text(
+                getString(R.string.album_counter, activeIndex + 1, fixtures.size),
+                tokens.dimensions.captionSp,
+                color = tokens.colors.muted,
+            ).apply { gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(0, -2, 1f),
+        )
         controls.addView(next)
         body.addView(controls, fullWidth())
     }
@@ -553,34 +629,6 @@ class MainActivity : Activity() {
                 }
             }
         }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun configureSystemBars() {
-        if (Build.VERSION.SDK_INT >= 30) {
-            window.setDecorFitsSystemWindows(false)
-        } else {
-            var flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-            if (light) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-            if (light && Build.VERSION.SDK_INT >= 26) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            window.decorView.systemUiVisibility = flags
-        }
-        if (Build.VERSION.SDK_INT < 35) {
-            window.statusBarColor = Color.TRANSPARENT
-            window.navigationBarColor = Color.TRANSPARENT
-        }
-        if (Build.VERSION.SDK_INT >= 29) {
-            window.isStatusBarContrastEnforced = false
-            window.isNavigationBarContrastEnforced = false
-        }
-    }
-
-    private fun updateSystemBarAppearance() {
-        if (Build.VERSION.SDK_INT < 30) return
-        // Some Android 11 builds require setContentView to initialize decor before this getter.
-        val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        window.insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
     }
 
     private companion object {

@@ -15,7 +15,8 @@
     <string name="gradient_buttons">Gradient buttons</string>
     <string name="fullscreen_dialogs">Fullscreen confirm dialogs</string>
     <string name="motion_enabled">Page transitions</string>
-    <string name="crown_enabled">Crown scrolling</string>
+    <string name="home_swipe_preview">Swipe to home preview</string>
+    <string name="crown_enabled">Custom crown dispatch</string>
     <string name="crown_speed">Scroll speed</string>
     <string name="crown_speed_value">Level %1$d</string>
     <string name="dialog_preview">Custom input dialog</string>

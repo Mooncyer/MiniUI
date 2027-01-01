@@ -9,4 +9,35 @@
         <item name="android:windowEnterAnimation">@anim/mini_dialog_fullscreen_enter</item>
         <item name="android:windowExitAnimation">@anim/mini_dialog_fullscreen_exit</item>
     </style>
+
+    <!-- 透明窗口主题覆盖层：供 API 23–33 根页左滑实时预览系统桌面使用。
+         注意：API 26+ 使用透明窗口时请勿在 Manifest 锁定 screenOrientation。 -->
+    <style name="MiniUiWindowTranslucent" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">#A1C4FD</item>
+    </style>
+
+    <style name="MiniUiWindowTranslucentLight" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">#2456A1</item>
+    </style>
+
+    <!-- 应用内手动覆盖主题时使用 ContextThemeWrapper 包装，避免文本选择手柄与 ActionMode 色彩错位。 -->
+    <style name="MiniUiDarkWidgets" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#A1C4FD</item>
+    </style>
+
+    <style name="MiniUiLightWidgets" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#2456A1</item>
+    </style>
 </resources>

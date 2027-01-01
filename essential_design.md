@@ -60,4 +60,4 @@ MiniUI 为手表而做。手表的小屏、短暂的交互和有限的渲染资�
 
 若需求与核心目标冲突，应先说明冲突和可验证的后果，再寻找满足初心的实现。没有明确理由，不改变视觉基线、不增加第三方运行时栈、不把试验性装饰提升为通用默认值。
 
-具体颜色值、组件 API、表冠适配和构建步骤见[设计与接入指南](docs/design-and-integration.md)；验收数据见[验收报告](docs/verification-results.md)。
+具体颜色值、组件 API、表冠适配和构建步骤见[设计与接入指南](docs/design-and-integration.md)；通用工程约束与发布检查清单见[手表应用基础开发规范](docs/watch-app-development-guide.md)；表冠设备实测档案与工作流见[表冠适配资料](docs/crown-adaptation/README.md)；验收数据见[验收报告](docs/verification-results.md)。

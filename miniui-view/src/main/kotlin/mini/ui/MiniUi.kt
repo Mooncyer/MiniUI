@@ -369,6 +369,10 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
     fun switchRow(title: CharSequence, checked: Boolean, onChange: (Boolean) -> Unit): MiniSwitchRow =
         MiniSwitchRow(context, tokens, title, checked, onChange, palette)
 
+    /** 跨 ROM 动效一致的自绘开关行（基于 `MiniTokens.motion` 驱动），保留原生 `Switch` 无障碍语义。 */
+    fun motionSwitchRow(title: CharSequence, checked: Boolean, onChange: (Boolean) -> Unit): MiniMotionSwitchRow =
+        MiniMotionSwitchRow(context, tokens, title, checked, onChange, palette)
+
     fun seekRow(
         title: CharSequence,
         range: IntRange,

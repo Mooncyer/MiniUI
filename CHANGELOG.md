@@ -1,5 +1,26 @@
 # 变更记录
 
+## 0.2.1 - 2027-01-01
+
+### 全栈基础功能与预见性返回桌面
+
+- **新增 `SwipeBack.kt`（`MiniSwipeMath`、`MiniSwipeBackCallbacks`、`MiniSwipeBackLayout`）**：提炼自 `MiniPic` 与 `MiniRead` 的左缘（`24dp`）及可选全屏横滑容器，内置非对称轴锁定、`SeekBar`/`EditText`/`MiniSeekRow`/`HorizontalScrollView` 及自定义受保护控件避让、`VelocityTracker` 完整生命周期管理与双 `MiniDragFrame` 帧合并；根页面右滑搭配新增 `MiniUiWindowTranslucent`（或浅色 `MiniUiWindowTranslucentLight`）样式即可在 API 23–33 实时拖动露出系统桌面，并支持可选左缘遮罩与静默触觉反馈。
+- **新增 `BackDispatch.kt`（`MiniBackDispatcher`、`MiniHomeExit`、`MiniHomePreviewMode`、`MiniBackProgressListener`）**：封装 API 33 `OnBackInvokedCallback` 动态注册/注销、API 34+ `OnBackAnimationCallback` 进度桥接与根页面系统原生预测返回桌面交还，以及 API 23–32 回退；`MiniHomeExit.finishWithoutTransition()` 避免透明窗口滑出后叠加二次退出动画。
+- **新增 `WatchHost.kt`**：提供 `MiniWindowBars`（API 23–36 安全系统栏配置与 `setContentView()` 后外观更新）、`MiniDialogHost`（防叠窗与 `WindowLeaked`，联动暂停/恢复表冠）、`MiniScrollState`（安全滚动位置恢复）、`MiniThemeHelper`（`DARK`/`LIGHT`/`SYSTEM` 三态解析、`MiniUiDarkWidgets`/`MiniUiLightWidgets` 主题隔离及应用内语言 Context 包装）与 `MiniHaptics`。
+- **新增可选 `MiniMotionSwitchRow`（`ui.motionSwitchRow()`）**：基于 `MiniTokens.motion` 自绘的跨 ROM 一致开关行，使用 `width > 0 && height > 0` 替代 `isLaidOut` 以兼容缓存页重挂载，保留原生 `Switch` 无障碍语义；原有 `ui.switchRow()` 保持不变。
+
+### 表冠支持重构（重大变更）
+
+- **移除 `CrownMode.OPPO` 与 `AXIS_HSCROLL` 无条件回退**：`CrownMode` 收敛为 `STANDARD`（读取非零 `AXIS_VSCROLL`；仅在 `SOURCE_ROTARY_ENCODER` 下读取 `AXIS_SCROLL`）、`VERTICAL_WHEEL`（仅 `AXIS_VSCROLL`）与 `ROTARY_ENCODER`（仅 `SOURCE_ROTARY_ENCODER + AXIS_SCROLL`）。
+- **修正边界消费与默认起点**：无目标、未附着/不可见或 `!target.canScrollVertically(direction)` 时清空余量并返回 `false`，不再强吞边界事件；新增 `CrownDispatcher.fromPlatform()`（API 26+ 使用 `ViewConfiguration.getScaledVerticalScrollFactor()`）与 `reset()`；新增默认静默的 `CrownDiagnostics.describe(event)`。
+- **重建表冠适配文档体系**：新增 `docs/crown-adaptation/`（通用旋转输入指南、OPPO Watch 3 Pro 设备指南、OWW211 Agent Profile、Coding Agent 工作流）与 `tools/crown-probe/` 无依赖探针源码；重写 `docs/design-and-integration.md` 表冠章节，废除过时描述。
+
+### 开发规范集成与演示/构建更新
+
+- **内置开发规范**：新增 `docs/watch-app-development-guide.md`（来源：《面向手表的应用基础开发规范》），并在 `essential_design.md`、`README.md`、`README_EN.md` 建立完整文档导航。
+- **`sample` 升级**：`versionCode` 升至 `5`，新增 `smoke` 隔离验证 `buildType`（`.smoke` 包名后缀）；接入透明窗口实时返回桌面预览、`MiniSwipeBackLayout`、`MiniBackDispatcher`、`MiniWindowBars`、`MiniDialogHost`、`MiniScrollState`、`ui.motionSwitchRow()`，以及「系统默认 ScrollView（默认）」/「自定义表冠分发」对照开关与「左滑返回桌面预览」开关。
+- **`consumer-check` 同步**：纳入新增公开 API 的编译与 R8 Release 验证。
+
 ## 0.2.0 - 2026-12-30
 
 > `0.2.0-Beta` 演示包已通过人工审查验收，正式版仅移除 `-Beta` 后缀并同步文档与发布说明。
