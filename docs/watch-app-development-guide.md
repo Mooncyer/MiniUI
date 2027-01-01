@@ -23,13 +23,14 @@
 
 ### 2.2 SDK 目标与 ABI 策略
 - **兼容老旧手表系统**：建议 `minSdk 23`（Android 6.0），字节码目标保持 `JVM 1.8`，以覆盖存量与在售手表设备。
-- **纯 Kotlin/Java 应用的 ABI 处理**：
-  - 声明 `armeabi-v7a`、`arm64-v8a` 支持，确保兼容 32 位与 64 位手表。
-  - 若不包含原生 `.so` 库，分 ABI 打包与通用包体积基本一致，可通过统一 `versionCode` 保障升级与切换顺畅。
+- **纯 Kotlin/Java 应用的 ABI 与发布命名策略**：
+  - 仅在包含原生 `.so` 库且确有体积收益时才拆分 ABI；**如无必要，不再提供 ABI 分包**（纯 Kotlin/Java 应用仅发布单一通用 APK）。
+  - APK 文件命名应形如 `MiniPic-v0.2.0.apk`（无分包）或 `MiniPic-v0.2.0-armeabi-v7a.apk`（如有分包）。
 - **包体积与混淆**：
-  - Release 启用 R8 代码压缩（`minifyEnabled true`）与资源压缩（`shrinkResources true`）。
-  - 保留最小化 ProGuard 规则（如 `-renamesourcefileattribute SourceFile` 及 `SourceFile,LineNumberTable`），确保崩溃堆栈可读。
-  - 排除无用的 `META-INF/*.kotlin_module`、`DebugProbesKt.bin` 等资源膨胀项。
+  - Release 启用 R8 代码压缩（`minifyEnabled true`）、资源压缩（`shrinkResources true`）及 `-repackageclasses ''` / `-allowaccessmodification` / `-mergeinterfacesaggressively` 优化。
+  - 保留最小化 ProGuard 规则；个人离线工具若追求极限包体，可在 Release 中移除 `SourceFile,LineNumberTable`（仍保留 `mapping.txt` 还原类名/方法名），否则保留以便定位行号。
+  - 排除无用的 `kotlin/**`、`META-INF/*.kotlin_module`、`META-INF/*.version`、`DebugProbesKt.bin` 等运行时无关资源。
+  - 仅被 `mipmap-anydpi-v26/ic_launcher.xml` 引用的 `ic_launcher_monochrome.xml`（尤其含 `android:fillType="evenOdd"` 时）应放入 `res/drawable-v26/`，避免 AGP 为 API 23 生成多余的兜底 PNG。
 
 ### 2.3 Manifest 通用配置
 - **独立手表应用声明**：在需要兼容 Wear OS 独立运行时声明 `com.google.android.wearable.standalone`；若确实依赖可选 Wear 共享库，再添加 `required="false"` 声明（注意：该声明**仅表达共享库可选、避免安装被拒，不是通用的表冠修复方案，也不能保证缺失运行时类调用安全**）：

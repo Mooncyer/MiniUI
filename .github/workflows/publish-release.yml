@@ -43,10 +43,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release-assets
-          cp "release-raw/build/miniui-${TAG}-maven.zip" \
-             "release-raw/sample/build/outputs/apk/release/sample-release.apk" \
-             "release-raw/build/SHA256SUMS.txt" \
-             release-assets/
+          cp "release-raw/build/miniui-${TAG}-maven.zip" release-assets/
+          cp "release-raw/sample/build/outputs/apk/release/sample-release.apk" "release-assets/MiniUI-v${TAG}.apk"
+          sha256sum "release-assets/miniui-${TAG}-maven.zip" "release-assets/MiniUI-v${TAG}.apk" | sed 's|release-assets/||' > release-assets/SHA256SUMS.txt
           cd release-assets
           sha256sum -c SHA256SUMS.txt
           ls -lh
@@ -65,7 +64,7 @@ jobs:
               --latest \
               --verify-tag \
               "release-assets/miniui-${TAG}-maven.zip" \
-              "release-assets/sample-release.apk" \
+              "release-assets/MiniUI-v${TAG}.apk" \
               "release-assets/SHA256SUMS.txt"
           else
             gh release create "$TAG" \
@@ -74,6 +73,6 @@ jobs:
               --latest \
               --verify-tag \
               "release-assets/miniui-${TAG}-maven.zip" \
-              "release-assets/sample-release.apk" \
+              "release-assets/MiniUI-v${TAG}.apk" \
               "release-assets/SHA256SUMS.txt"
           fi

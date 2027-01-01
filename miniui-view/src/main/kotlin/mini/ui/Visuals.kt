@@ -29,22 +29,37 @@ internal fun Context.dp(value: Int): Int = (value * resources.displayMetrics.den
 internal class MiniUiPalette(tokens: MiniTokens) {
     private val c = tokens.colors
     private val boldTypefaces = HashMap<Typeface?, Typeface>(2)
+    private var _onSurface: ColorStateList? = null
+    private var _onAccent: ColorStateList? = null
+    private var _danger: ColorStateList? = null
+    private var _primaryFill: ColorStateList? = null
+    private var _primaryRipple: ColorStateList? = null
+    private var _neutralRipple: ColorStateList? = null
+    private var _focusNormal: ColorStateList? = null
+    private var _focusPrimary: ColorStateList? = null
+    private var _switchThumb: ColorStateList? = null
+    private var _switchTrack: ColorStateList? = null
+    private var _radioButton: ColorStateList? = null
+    private var _seekThumb: ColorStateList? = null
+    private var _seekProgress: ColorStateList? = null
+    private var _seekTrack: ColorStateList? = null
+    private var _accent: ColorStateList? = null
 
-    val onSurfaceState: ColorStateList by lazy { stateColor(c.onSurface, c.muted) }
-    val onAccentState: ColorStateList by lazy { stateColor(c.onAccent, c.muted) }
-    val dangerState: ColorStateList by lazy { stateColor(c.danger, c.muted) }
-    val primaryFillState: ColorStateList by lazy { stateColor(c.accent, c.surface) }
-    val primaryRippleState: ColorStateList by lazy { stateColor(c.pressOverlay, Color.TRANSPARENT) }
-    val neutralRippleState: ColorStateList by lazy { stateColor(c.neutralRipple, Color.TRANSPARENT) }
-    val focusNormalState: ColorStateList by lazy { focusStrokeState(c.focus) }
-    val focusPrimaryState: ColorStateList by lazy { focusStrokeState(c.onAccent) }
-    val switchThumbState: ColorStateList by lazy { checkColors(c.accent, c.muted, disabled = c.muted) }
-    val switchTrackState: ColorStateList by lazy { checkColors(c.outline, c.outline, disabled = c.outline) }
-    val radioButtonState: ColorStateList by lazy { checkColors(c.accent, c.outline, disabled = c.outline) }
-    val seekThumbState: ColorStateList by lazy { stateColor(c.accent, c.muted) }
-    val seekProgressState: ColorStateList by lazy { stateColor(c.accent, c.outline) }
-    val seekTrackState: ColorStateList by lazy { stateColor(c.outline, withAlpha(c.outline, 0x61)) }
-    val accentColorState: ColorStateList by lazy { ColorStateList.valueOf(c.accent) }
+    val onSurfaceState: ColorStateList get() = _onSurface ?: stateColor(c.onSurface, c.muted).also { _onSurface = it }
+    val onAccentState: ColorStateList get() = _onAccent ?: stateColor(c.onAccent, c.muted).also { _onAccent = it }
+    val dangerState: ColorStateList get() = _danger ?: stateColor(c.danger, c.muted).also { _danger = it }
+    val primaryFillState: ColorStateList get() = _primaryFill ?: stateColor(c.accent, c.surface).also { _primaryFill = it }
+    val primaryRippleState: ColorStateList get() = _primaryRipple ?: stateColor(c.pressOverlay, Color.TRANSPARENT).also { _primaryRipple = it }
+    val neutralRippleState: ColorStateList get() = _neutralRipple ?: stateColor(c.neutralRipple, Color.TRANSPARENT).also { _neutralRipple = it }
+    val focusNormalState: ColorStateList get() = _focusNormal ?: focusStrokeState(c.focus).also { _focusNormal = it }
+    val focusPrimaryState: ColorStateList get() = _focusPrimary ?: focusStrokeState(c.onAccent).also { _focusPrimary = it }
+    val switchThumbState: ColorStateList get() = _switchThumb ?: checkColors(c.accent, c.muted, c.muted).also { _switchThumb = it }
+    val switchTrackState: ColorStateList get() = _switchTrack ?: checkColors(c.outline, c.outline, c.outline).also { _switchTrack = it }
+    val radioButtonState: ColorStateList get() = _radioButton ?: checkColors(c.accent, c.outline, c.outline).also { _radioButton = it }
+    val seekThumbState: ColorStateList get() = _seekThumb ?: stateColor(c.accent, c.muted).also { _seekThumb = it }
+    val seekProgressState: ColorStateList get() = _seekProgress ?: stateColor(c.accent, c.outline).also { _seekProgress = it }
+    val seekTrackState: ColorStateList get() = _seekTrack ?: stateColor(c.outline, withAlpha(c.outline, 0x61)).also { _seekTrack = it }
+    val accentColorState: ColorStateList get() = _accent ?: ColorStateList.valueOf(c.accent).also { _accent = it }
 
     fun boldOf(base: Typeface?): Typeface =
         boldTypefaces[base] ?: Typeface.create(base, Typeface.BOLD).also { boldTypefaces[base] = it }

@@ -49,9 +49,9 @@ class SampleActivityTest {
     @Test fun headerIconButtonsUseTheirReducedVisibleAndClickableBounds() = withFixtureSettings {
         val expected = (MiniTokens.Dark.dimensions.touchMin * 0.75f *
             instrumentation.targetContext.resources.displayMetrics.density).roundToInt()
-        for ((page, label) in listOf("gallery" to R.string.settings, "settings" to R.string.back)) {
+        for ((page, label) in listOf("gallery" to S.settings, "settings" to S.back)) {
             withActivity(page = page) {
-                val button = descendants().single { it.contentDescription == getString(label) }
+                val button = descendants().single { it.contentDescription == s(label) }
                 assertEquals(expected, button.width)
                 assertEquals(expected, button.height)
                 assertTrue(button.isClickable)
@@ -72,22 +72,22 @@ class SampleActivityTest {
                 event.recycle()
             }
             scroll.scrollTo(0, 0)
-            val cover = scroll.descendants().first { it.contentDescription == getString(R.string.album_ridge) }
+            val cover = scroll.descendants().first { it.contentDescription == s(S.album_ridge) }
             assertTrue(cover.performClick())
             assertNotNull(findViewById<View>(R.id.sample_cover))
-            val previous = descendants().first { it.contentDescription == getString(R.string.previous_album) }
-            val next = descendants().first { it.contentDescription == getString(R.string.next_album) }
+            val previous = descendants().first { it.contentDescription == s(S.previous_album) }
+            val next = descendants().first { it.contentDescription == s(S.next_album) }
             assertFalse(previous.isEnabled)
             assertTrue(next.isEnabled)
             assertTrue(next.performClick())
-            assertTrue(descendants().first { it.contentDescription == getString(R.string.previous_album) }.isEnabled)
+            assertTrue(descendants().first { it.contentDescription == s(S.previous_album) }.isEnabled)
         }
     }
 
     @Test fun directoryOpensNoteDetailWithStableId() = withFixtureSettings {
         withActivity(page = "directory") {
             assertNotNull(findViewById<View>(R.id.sample_directory))
-            val noteRow = scroll().descendants().first { it.contentDescription?.toString()?.startsWith(getString(R.string.note_ridge)) == true }
+            val noteRow = scroll().descendants().first { it.contentDescription?.toString()?.startsWith(s(S.note_ridge)) == true }
             assertTrue(noteRow.performClick())
             assertNotNull(findViewById<View>(R.id.sample_note))
         }
@@ -97,8 +97,8 @@ class SampleActivityTest {
         assertTrue(preferences.edit().putBoolean("notes", false).commit())
         withActivity(page = "directory") {
             val texts = scroll().descendants().filterIsInstance<TextView>().map { it.text.toString() }.toList()
-            assertTrue(texts.contains(getString(R.string.no_notes)))
-            val restore = scroll().descendants().first { it is TextView && it.text.toString() == getString(R.string.restore_notes) }
+            assertTrue(texts.contains(s(S.no_notes)))
+            val restore = scroll().descendants().first { it is TextView && it.text.toString() == s(S.restore_notes) }
             assertTrue(restore.performClick())
             assertTrue(preferences.getBoolean("notes", false))
         }
@@ -145,9 +145,9 @@ class SampleActivityTest {
         val base = instrumentation.targetContext
         val config = Configuration(base.resources.configuration).apply { setLocale(Locale.ENGLISH) }
         val english = base.createConfigurationContext(config)
-        assertEquals("Albums", english.getString(R.string.gallery))
-        assertEquals("Notes", english.getString(R.string.directory))
-        assertEquals("Settings", english.getString(R.string.settings))
+        assertEquals("Albums", english.s(S.gallery))
+        assertEquals("Notes", english.s(S.directory))
+        assertEquals("Settings", english.s(S.settings))
     }
 
     @Test fun baselineAndLibraryUseTheSameGalleryAndDirectoryGeometry() = withFixtureSettings {

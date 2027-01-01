@@ -1,6 +1,5 @@
 package mini.ui
 
-import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
@@ -178,7 +177,6 @@ class MiniMotionSwitchRow internal constructor(
     }
 
     private class SwitchTrackView(context: Context, tokens: MiniTokens) : View(context) {
-        private val evaluator = ArgbEvaluator()
         private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -201,15 +199,26 @@ class MiniMotionSwitchRow internal constructor(
             invalidate()
         }
 
+        private fun lerpColor(start: Int, end: Int, t: Float): Int {
+            val sa = (start ushr 24) and 0xFF
+            val sr = (start ushr 16) and 0xFF
+            val sg = (start ushr 8) and 0xFF
+            val sb = start and 0xFF
+            return ((sa + (((end ushr 24) and 0xFF) - sa) * t).toInt() shl 24) or
+                ((sr + (((end ushr 16) and 0xFF) - sr) * t).toInt() shl 16) or
+                ((sg + (((end ushr 8) and 0xFF) - sg) * t).toInt() shl 8) or
+                (sb + ((end and 0xFF) - sb) * t).toInt()
+        }
+
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
             if (width <= 0 || height <= 0) return
             val inset = strokePaint.strokeWidth / 2f
             trackRect.set(inset, inset, width - inset, height - inset)
             val trackRadius = trackRect.height() / 2f
-            trackPaint.color = evaluator.evaluate(progress, trackOffColor, trackOnColor) as Int
-            strokePaint.color = evaluator.evaluate(progress, strokeOffColor, strokeOnColor) as Int
-            thumbPaint.color = evaluator.evaluate(progress, thumbOffColor, thumbOnColor) as Int
+            trackPaint.color = lerpColor(trackOffColor, trackOnColor, progress)
+            strokePaint.color = lerpColor(strokeOffColor, strokeOnColor, progress)
+            thumbPaint.color = lerpColor(thumbOffColor, thumbOnColor, progress)
             canvas.drawRoundRect(trackRect, trackRadius, trackRadius, trackPaint)
             canvas.drawRoundRect(trackRect, trackRadius, trackRadius, strokePaint)
 

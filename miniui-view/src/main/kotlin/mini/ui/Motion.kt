@@ -21,9 +21,12 @@ import kotlin.math.abs
  * - 不接管宿主导航栈、页面缓存或业务状态。
  */
 object MiniTransitions {
-    private val standardInterpolator: Interpolator by lazy { pathInterpolator(MiniEasing.Standard) }
-    private val enterInterpolator: Interpolator by lazy { pathInterpolator(MiniEasing.Enter) }
-    private val exitInterpolator: Interpolator by lazy { pathInterpolator(MiniEasing.Exit) }
+    private var _standard: Interpolator? = null
+    private var _enter: Interpolator? = null
+    private var _exit: Interpolator? = null
+    private val standardInterpolator: Interpolator get() = _standard ?: pathInterpolator(MiniEasing.Standard).also { _standard = it }
+    private val enterInterpolator: Interpolator get() = _enter ?: pathInterpolator(MiniEasing.Enter).also { _enter = it }
+    private val exitInterpolator: Interpolator get() = _exit ?: pathInterpolator(MiniEasing.Exit).also { _exit = it }
 
     /**
      * 检查系统是否启用了动画。

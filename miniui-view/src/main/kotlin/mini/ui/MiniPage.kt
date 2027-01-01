@@ -7,16 +7,14 @@ import android.view.WindowInsets
 import android.widget.LinearLayout
 import kotlin.math.roundToInt
 
-private val SYSTEM_BAR_TYPES: IntArray by lazy {
-    if (Build.VERSION.SDK_INT >= 30) {
-        intArrayOf(
-            WindowInsets.Type.statusBars(),
-            WindowInsets.Type.navigationBars(),
-            WindowInsets.Type.captionBar(),
-        )
-    } else {
-        IntArray(0)
-    }
+private val SYSTEM_BAR_TYPES: IntArray = if (Build.VERSION.SDK_INT >= 30) {
+    intArrayOf(
+        WindowInsets.Type.statusBars(),
+        WindowInsets.Type.navigationBars(),
+        WindowInsets.Type.captionBar(),
+    )
+} else {
+    IntArray(0)
 }
 
 /** 占满窗口且自身不滚动的纵向容器；若需滚动，由宿主添加滚动子视图。 */

@@ -1,15 +1,16 @@
 package mini.ui.sample
 
 import android.app.Activity
-import android.app.Dialog
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -48,32 +49,19 @@ import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
     private enum class Page {
-        GALLERY,
-        DIRECTORY,
-        SETTINGS,
-        SETTINGS_APPEARANCE,
-        SETTINGS_CROWN,
-        SETTINGS_LANGUAGE,
-        SETTINGS_LIBRARY,
-        ABOUT,
-        COVER,
-        NOTE,
+        GALLERY, DIRECTORY, SETTINGS, SETTINGS_APPEARANCE, SETTINGS_CROWN,
+        SETTINGS_LANGUAGE, SETTINGS_LIBRARY, ABOUT, COVER, NOTE,
     }
 
     private enum class Transition { NONE, PUSH, POP, FADE, FADE_PREV }
 
     private val positions = IntArray(Page.entries.size)
-    private val preferences by lazy { getSharedPreferences("sample_ui", MODE_PRIVATE) }
+    private lateinit var preferences: android.content.SharedPreferences
     private var crown = CrownDispatcher(mode = CrownMode.STANDARD, pixelsPerUnit = 4f)
     private val dialogHost = MiniDialogHost { syncCrown() }
-    private val backDispatcher by lazy {
-        MiniBackDispatcher(
-            activity = this,
-            onBackInvoked = { back() },
-        )
-    }
-
+    private lateinit var backDispatcher: MiniBackDispatcher
     private lateinit var rootContainer: MiniSwipeBackLayout
+
     private var screen = Page.GALLERY
     private var settingsFrom = Page.GALLERY
     private var currentScroll: ScrollView? = null
@@ -98,17 +86,17 @@ class MainActivity : Activity() {
     private var previewName = ""
 
     private val isDark get() = MiniThemeHelper.resolveDark(themeMode, resources.configuration)
-    private val light get() = !isDark
     private val tokens get() = if (isDark) MiniTokens.Dark else MiniTokens.Light
 
     override fun attachBaseContext(newBase: Context) {
-        val prefs = newBase.getSharedPreferences("sample_ui", MODE_PRIVATE)
-        val tag = prefs.getString("language", "system")
+        val tag = newBase.getSharedPreferences("sample_ui", MODE_PRIVATE).getString("language", "system")
         super.attachBaseContext(MiniThemeHelper.wrapLocaleContext(newBase, tag))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        preferences = getSharedPreferences("sample_ui", MODE_PRIVATE)
+        backDispatcher = MiniBackDispatcher(this, onBackInvoked = { back() })
         baseline = intent.getBooleanExtra("baseline", false)
         themeMode = when {
             savedInstanceState != null -> MiniThemeMode.fromPref(savedInstanceState.getString("theme_mode"), MiniThemeMode.DARK)
@@ -119,19 +107,16 @@ class MainActivity : Activity() {
         }
         languageTag = preferences.getString("language", "system") ?: "system"
         gradient = preferences.getBoolean("gradient", false)
-        if (savedInstanceState != null) {
-            gradient = savedInstanceState.getBoolean("gradient", gradient)
-        }
+        if (savedInstanceState != null) gradient = savedInstanceState.getBoolean("gradient", gradient)
         fullscreenDialogs = preferences.getBoolean("fullscreen_dialogs", false)
         motionEnabled = preferences.getBoolean("motion", true)
         homeSwipePreview = preferences.getBoolean("home_swipe_preview", true)
-        // 默认优先平台 ScrollView 原生处理 ACTION_SCROLL；仅在显式开启时启用 CrownDispatcher。
         crownCustomEnabled = preferences.getBoolean("crown", false)
-        crownMode = parseCrownMode(preferences.getString("crown_mode", null))
+        crownMode = CrownMode.entries.firstOrNull { it.name == preferences.getString("crown_mode", null) } ?: CrownMode.STANDARD
         crownSpeed = preferences.getInt("speed", 4).coerceIn(1, 8)
-        crown = CrownDispatcher(mode = crownMode, pixelsPerUnit = crownSpeed.toFloat())
+        crown = CrownDispatcher(crownMode, crownSpeed.toFloat())
         notesVisible = preferences.getBoolean("notes", true)
-        previewName = getString(R.string.dialog_preview_default)
+        previewName = s(S.dialog_preview_default)
         screen = savedInstanceState?.getString("screen")?.let(::parsePage) ?: when (intent.getStringExtra("page")) {
             "directory" -> Page.DIRECTORY
             "settings" -> Page.SETTINGS
@@ -151,24 +136,14 @@ class MainActivity : Activity() {
             fullScreenSwipeEnabled = true
             hapticFeedbackEnabledOnCommit = true
             callbacks = object : MiniSwipeBackCallbacks {
-                override fun canSwipeBack(): Boolean = screen != Page.GALLERY
-
+                override fun canSwipeBack() = screen != Page.GALLERY
                 override fun resolveBackPreview(): View? = resolveParentPreview()
-
-                override fun onSwipeBackCommitted(dragOffsetX: Float, previewView: View?) {
-                    back(dragOffsetX = dragOffsetX)
-                }
-
-                override fun canSwipeToHome(): Boolean = screen == Page.GALLERY && homeSwipePreview
-
-                override fun onSwipeToHomeCommitted(dragOffsetX: Float) {
+                override fun onSwipeBackCommitted(dragOffsetX: Float, previewView: View?) = back(dragOffsetX)
+                override fun canSwipeToHome() = screen == Page.GALLERY && homeSwipePreview
+                override fun onSwipeToHomeCommitted(dragOffsetX: Float) =
                     MiniHomeExit.finishWithoutTransition(this@MainActivity, removeTask = true)
-                }
-
-                override fun canSwipeForward(): Boolean = screen == Page.GALLERY
-
-                override fun resolveForwardPreview(): View? = resolveSettingsForwardPreview()
-
+                override fun canSwipeForward() = screen == Page.GALLERY
+                override fun resolveForwardPreview(): View = resolveSettingsForwardPreview()
                 override fun onSwipeForwardCommitted(dragOffsetX: Float, previewView: View?, outgoingView: View?) {
                     saveScroll()
                     settingsFrom = Page.GALLERY
@@ -181,18 +156,9 @@ class MainActivity : Activity() {
                         if (motionEnabled && !this@MainActivity.baseline) {
                             MiniTransitions.pushHorizontal(rootContainer, previous, reused, tokens)
                         } else {
-                            for (i in 0 until rootContainer.childCount) {
-                                MiniTransitions.cancelAndReset(rootContainer.getChildAt(i))
-                            }
-                            rootContainer.removeAllViews()
-                            rootContainer.addView(reused, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                            clearAndAttach(reused)
                         }
-                        MiniWindowBars.updateAppearance(window, isDark = isDark)
-                        backDispatcher.sync(true)
-                        syncCrown()
-                        currentScroll?.let { scroll ->
-                            MiniScrollState.restore(scroll, positions[Page.SETTINGS.ordinal]) { currentScroll === scroll }
-                        }
+                        finishRender()
                     } else {
                         render(Transition.PUSH)
                     }
@@ -205,9 +171,7 @@ class MainActivity : Activity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (themeMode == MiniThemeMode.SYSTEM) {
-            rerender()
-        }
+        if (themeMode == MiniThemeMode.SYSTEM) rerender()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -222,9 +186,7 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
-        if (::rootContainer.isInitialized) {
-            rootContainer.cancelActiveDrag()
-        }
+        if (::rootContainer.isInitialized) rootContainer.cancelActiveDrag()
         dropOffscreenPageCaches()
         super.onStop()
     }
@@ -232,25 +194,21 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_UI_HIDDEN || level >= TRIM_MEMORY_RUNNING_LOW) {
-            dropOffscreenPageCaches()
-        }
+        if (level >= TRIM_MEMORY_UI_HIDDEN || level >= TRIM_MEMORY_RUNNING_LOW) dropOffscreenPageCaches()
     }
 
     override fun onDestroy() {
         dialogHost.release()
         if (::rootContainer.isInitialized) {
             rootContainer.cancelActiveDrag()
-            for (i in 0 until rootContainer.childCount) {
-                MiniTransitions.cancelAndReset(rootContainer.getChildAt(i))
-            }
+            cancelContainerChildren()
         }
         cachedGalleryView = null
         cachedDirectoryView = null
         cachedSettingsView = null
         currentPageView = null
         currentScroll = null
-        backDispatcher.unregister()
+        if (::backDispatcher.isInitialized) backDispatcher.unregister()
         crown.target = null
         super.onDestroy()
     }
@@ -265,20 +223,33 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun cancelContainerChildren() {
+        for (i in 0 until rootContainer.childCount) MiniTransitions.cancelAndReset(rootContainer.getChildAt(i))
+    }
+
+    private fun clearAndAttach(view: View) {
+        cancelContainerChildren()
+        rootContainer.removeAllViews()
+        rootContainer.addView(view, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private fun finishRender() {
+        MiniWindowBars.updateAppearance(window, isDark)
+        backDispatcher.sync(screen != Page.GALLERY)
+        syncCrown()
+        currentScroll?.let { scroll -> MiniScrollState.restore(scroll, positions[screen.ordinal]) { currentScroll === scroll } }
+    }
+
     private fun dropOffscreenPageCaches() {
         if (cachedGalleryView !== currentPageView) cachedGalleryView = null
         if (cachedDirectoryView !== currentPageView) cachedDirectoryView = null
         if (cachedSettingsView !== currentPageView) cachedSettingsView = null
     }
 
-    private fun resolveSettingsForwardPreview(): View {
-        val existing = cachedSettingsView
-        if (existing != null && cachedDarkState == isDark && cachedGradientState == gradient && settingsFrom == Page.GALLERY && existing !== currentPageView) {
-            return existing
-        }
-        val widgetContext = MiniThemeHelper.wrapWidgetContext(this, isDark)
-        val ui = MiniUi(widgetContext, tokens)
-        val root = ui.page().apply { id = R.id.sample_settings }
+    private fun makeUi() = MiniUi(MiniThemeHelper.wrapWidgetContext(this, isDark), tokens)
+
+    private fun makePageShell(ui: MiniUi, pageId: Int): Triple<ViewGroup, ContentScrollView, LinearLayout> {
+        val root = ui.page().apply { id = pageId }
         val body = ui.column(tokens.dimensions.spaceXs).apply { setPaddingRelative(0, dp(4), 0, dp(4)) }
         val scroll = ContentScrollView().apply {
             id = R.id.sample_scroll
@@ -286,14 +257,20 @@ class MainActivity : Activity() {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            addView(body, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(body, ViewGroup.LayoutParams(-1, -2))
         }
-        val header = ui.header(
-            getString(R.string.settings),
-            leadingAction = icon(ui, R.drawable.ic_back, R.string.back, action = { back() }),
-        )
-        root.addView(header, fullWidth())
-        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        return Triple(root, scroll, body)
+    }
+
+    private fun resolveSettingsForwardPreview(): View {
+        val existing = cachedSettingsView
+        if (existing != null && cachedDarkState == isDark && cachedGradientState == gradient && settingsFrom == Page.GALLERY && existing !== currentPageView) {
+            return existing
+        }
+        val ui = makeUi()
+        val (root, scroll, body) = makePageShell(ui, R.id.sample_settings)
+        root.addView(ui.header(s(S.settings), leadingAction = icon(ui, R.drawable.ic_back, S.back) { back() }), fullWidth())
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         buildSettingsHome(ui, body)
         cachedDarkState = isDark
         cachedGradientState = gradient
@@ -304,9 +281,7 @@ class MainActivity : Activity() {
     private fun findScrollView(view: View): ScrollView? {
         if (view is ScrollView) return view
         if (view is ViewGroup) {
-            for (i in 0 until view.childCount) {
-                findScrollView(view.getChildAt(i))?.let { return it }
-            }
+            for (i in 0 until view.childCount) findScrollView(view.getChildAt(i))?.let { return it }
         }
         return null
     }
@@ -317,27 +292,23 @@ class MainActivity : Activity() {
             Page.GALLERY -> null
             Page.DIRECTORY, Page.COVER -> cachedGalleryView
             Page.SETTINGS -> if (settingsFrom == Page.DIRECTORY) cachedDirectoryView else cachedGalleryView
-            Page.SETTINGS_APPEARANCE, Page.SETTINGS_CROWN, Page.SETTINGS_LANGUAGE, Page.SETTINGS_LIBRARY, Page.ABOUT -> cachedSettingsView
             Page.NOTE -> cachedDirectoryView
+            else -> cachedSettingsView
         }
         return target?.takeIf { it !== currentPageView }
     }
 
     private fun parsePage(name: String): Page? = Page.entries.firstOrNull { it.name == name }
 
-    private fun parseCrownMode(name: String?): CrownMode =
-        CrownMode.entries.firstOrNull { it.name == name } ?: CrownMode.STANDARD
-
     private fun back(dragOffsetX: Float = 0f) = navigate(
         when (screen) {
-            Page.GALLERY -> Page.GALLERY
-            Page.DIRECTORY, Page.COVER -> Page.GALLERY
+            Page.GALLERY, Page.DIRECTORY, Page.COVER -> Page.GALLERY
             Page.SETTINGS -> settingsFrom
-            Page.SETTINGS_APPEARANCE, Page.SETTINGS_CROWN, Page.SETTINGS_LANGUAGE, Page.SETTINGS_LIBRARY, Page.ABOUT -> Page.SETTINGS
             Page.NOTE -> Page.DIRECTORY
+            else -> Page.SETTINGS
         },
-        transition = Transition.POP,
-        dragOffsetX = dragOffsetX,
+        Transition.POP,
+        dragOffsetX,
     )
 
     private fun saveScroll() {
@@ -351,9 +322,7 @@ class MainActivity : Activity() {
         render(transition, dragOffsetX)
     }
 
-    private fun isSettingsPage(page: Page): Boolean = page == Page.SETTINGS ||
-        page == Page.SETTINGS_APPEARANCE || page == Page.SETTINGS_CROWN ||
-        page == Page.SETTINGS_LANGUAGE || page == Page.SETTINGS_LIBRARY || page == Page.ABOUT
+    private fun isSettingsPage(page: Page) = page.ordinal in Page.SETTINGS.ordinal..Page.ABOUT.ordinal
 
     private fun rerender() {
         saveScroll()
@@ -364,11 +333,8 @@ class MainActivity : Activity() {
     }
 
     private fun syncCrown() {
-        if (crown.mode != crownMode) {
-            crown = CrownDispatcher(mode = crownMode, pixelsPerUnit = crownSpeed.toFloat())
-        } else if (crown.pixelsPerUnit != crownSpeed.toFloat()) {
-            crown.pixelsPerUnit = crownSpeed.toFloat()
-        }
+        if (crown.mode != crownMode) crown = CrownDispatcher(crownMode, crownSpeed.toFloat())
+        else if (crown.pixelsPerUnit != crownSpeed.toFloat()) crown.pixelsPerUnit = crownSpeed.toFloat()
         crown.target = currentScroll.takeIf { crownCustomEnabled && !dialogHost.isShowing }
         if (crown.target == null) crown.reset()
     }
@@ -376,7 +342,7 @@ class MainActivity : Activity() {
     private fun saveSettings() {
         preferences.edit()
             .putString("theme_mode", themeMode.prefValue)
-            .putBoolean("light", light)
+            .putBoolean("light", !isDark)
             .putString("language", languageTag)
             .putBoolean("gradient", gradient)
             .putBoolean("fullscreen_dialogs", fullscreenDialogs)
@@ -390,52 +356,37 @@ class MainActivity : Activity() {
     }
 
     private fun initialContentWidthDp(): Float {
-        val configuration = resources.configuration
+        val c = resources.configuration
         val d = tokens.dimensions
-        val shortSideDp = minOf(configuration.screenWidthDp, configuration.screenHeightDp)
-        val gutterDp = if (configuration.isScreenRound) {
-            maxOf(d.pageMargin, (shortSideDp * (d.roundHorizontalPercent / 100f)).roundToInt())
-        } else 0
-        return (configuration.screenWidthDp - gutterDp * 2).coerceAtLeast(0).toFloat()
+        val shortSide = minOf(c.screenWidthDp, c.screenHeightDp)
+        val gutter = if (c.isScreenRound) maxOf(d.pageMargin, (shortSide * (d.roundHorizontalPercent / 100f)).roundToInt()) else 0
+        return (c.screenWidthDp - gutter * 2).coerceAtLeast(0).toFloat()
     }
 
     private fun render(transition: Transition, dragOffsetX: Float = 0f) {
         crown.target = null
         rootContainer.tokens = tokens
         rootContainer.cancelActiveDrag()
-        MiniWindowBars.configure(window, isDark = isDark)
-        // 保持根容器透明以便左滑根页面时露出底层真实桌面；各页面自身持有不透明底色。
+        MiniWindowBars.configure(window, isDark)
         rootContainer.setBackgroundColor(Color.TRANSPARENT)
 
-        val widgetContext = MiniThemeHelper.wrapWidgetContext(this, isDark)
-        val ui = MiniUi(widgetContext, tokens)
-        val root = ui.page().apply {
-            id = when (screen) {
-                Page.GALLERY -> R.id.sample_gallery
-                Page.DIRECTORY -> R.id.sample_directory
-                Page.SETTINGS -> R.id.sample_settings
-                Page.SETTINGS_APPEARANCE -> R.id.sample_settings_appearance
-                Page.SETTINGS_CROWN -> R.id.sample_settings_crown
-                Page.SETTINGS_LANGUAGE -> R.id.sample_settings_language
-                Page.SETTINGS_LIBRARY -> R.id.sample_settings_library
-                Page.ABOUT -> R.id.sample_about
-                Page.COVER -> R.id.sample_cover
-                Page.NOTE -> R.id.sample_note
-            }
+        val ui = makeUi()
+        val pageId = when (screen) {
+            Page.GALLERY -> R.id.sample_gallery
+            Page.DIRECTORY -> R.id.sample_directory
+            Page.SETTINGS -> R.id.sample_settings
+            Page.SETTINGS_APPEARANCE -> R.id.sample_settings_appearance
+            Page.SETTINGS_CROWN -> R.id.sample_settings_crown
+            Page.SETTINGS_LANGUAGE -> R.id.sample_settings_language
+            Page.SETTINGS_LIBRARY -> R.id.sample_settings_library
+            Page.ABOUT -> R.id.sample_about
+            Page.COVER -> R.id.sample_cover
+            Page.NOTE -> R.id.sample_note
         }
-        val body = ui.column(tokens.dimensions.spaceXs).apply { setPaddingRelative(0, dp(4), 0, dp(4)) }
-        val scroll = ContentScrollView().apply {
-            id = R.id.sample_scroll
-            isSaveEnabled = false
-            isFillViewport = true
-            isVerticalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            addView(body, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
+        val (root, scroll, body) = makePageShell(ui, pageId)
         val initialWidthDp = initialContentWidthDp()
-        val navigation = navigation(ui, scroll, body, initialWidthDp)
-        root.addView(navigation, fullWidth())
-        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(navigation(ui, scroll, body, initialWidthDp), fullWidth())
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         when (screen) {
             Page.GALLERY -> buildGallery(ui, scroll, body, initialWidthDp)
             Page.DIRECTORY -> buildDirectory(ui, body)
@@ -460,98 +411,66 @@ class MainActivity : Activity() {
         val previousView = currentPageView
         currentPageView = root
         currentScroll = scroll
-        val effectiveTransition = if (motionEnabled && !baseline) transition else Transition.NONE
-        when (effectiveTransition) {
-            Transition.NONE -> {
-                for (i in 0 until rootContainer.childCount) {
-                    MiniTransitions.cancelAndReset(rootContainer.getChildAt(i))
-                }
-                rootContainer.removeAllViews()
-                rootContainer.addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            }
-            Transition.PUSH -> {
-                MiniTransitions.pushHorizontal(rootContainer, previousView, root, tokens)
-            }
+        when (if (motionEnabled && !baseline) transition else Transition.NONE) {
+            Transition.NONE -> clearAndAttach(root)
+            Transition.PUSH -> MiniTransitions.pushHorizontal(rootContainer, previousView, root, tokens)
             Transition.POP -> {
-                if (previousView != null) {
-                    MiniTransitions.popHorizontal(rootContainer, previousView, root, dragOffsetX = dragOffsetX, tokens = tokens)
-                } else {
-                    rootContainer.removeAllViews()
-                    rootContainer.addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-                }
+                if (previousView != null) MiniTransitions.popHorizontal(rootContainer, previousView, root, dragOffsetX, tokens)
+                else clearAndAttach(root)
             }
             Transition.FADE, Transition.FADE_PREV -> {
-                for (i in 0 until rootContainer.childCount) {
-                    MiniTransitions.cancelAndReset(rootContainer.getChildAt(i))
-                }
-                rootContainer.removeAllViews()
-                rootContainer.addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-                MiniTransitions.enterFadeSlide(root, tokens, fromRight = effectiveTransition == Transition.FADE)
+                clearAndAttach(root)
+                MiniTransitions.enterFadeSlide(root, tokens, fromRight = transition == Transition.FADE)
             }
         }
-        MiniWindowBars.updateAppearance(window, isDark = isDark)
-        backDispatcher.sync(screen != Page.GALLERY)
-        syncCrown()
-        MiniScrollState.restore(scroll, positions[screen.ordinal]) { currentScroll === scroll }
+        finishRender()
     }
 
     private fun navigation(ui: MiniUi, scroll: ContentScrollView, body: LinearLayout, initialWidthDp: Float): View {
-        val title = getString(
+        val title = s(
             when (screen) {
-                Page.GALLERY, Page.COVER -> R.string.gallery
-                Page.DIRECTORY, Page.NOTE -> R.string.directory
-                Page.SETTINGS -> R.string.settings
-                Page.SETTINGS_APPEARANCE -> R.string.section_appearance
-                Page.SETTINGS_CROWN -> R.string.section_crown
-                Page.SETTINGS_LANGUAGE -> R.string.section_language
-                Page.SETTINGS_LIBRARY -> R.string.section_library
-                Page.ABOUT -> R.string.section_about
+                Page.GALLERY, Page.COVER -> S.gallery
+                Page.DIRECTORY, Page.NOTE -> S.directory
+                Page.SETTINGS -> S.settings
+                Page.SETTINGS_APPEARANCE -> S.section_appearance
+                Page.SETTINGS_CROWN -> S.section_crown
+                Page.SETTINGS_LANGUAGE -> S.section_language
+                Page.SETTINGS_LIBRARY -> S.section_library
+                Page.ABOUT -> S.section_about
             },
         )
         if (screen != Page.GALLERY && screen != Page.DIRECTORY) {
-            return ui.header(title, leadingAction = icon(ui, R.drawable.ic_back, R.string.back, action = { back() }))
+            return ui.header(title, leadingAction = icon(ui, R.drawable.ic_back, S.back) { back() })
         }
-        val settings = icon(ui, R.drawable.ic_settings, R.string.settings, R.id.sample_settings_link) { navigate(Page.SETTINGS) }
-        val links = LinearLayout(this).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
         val isGallery = screen == Page.GALLERY
-        val peer = icon(
-            ui,
-            if (isGallery) R.drawable.ic_notes else R.drawable.ic_gallery,
-            if (isGallery) R.string.directory else R.string.gallery,
-            R.id.sample_peer_link,
-        ) {
-            navigate(if (isGallery) Page.DIRECTORY else Page.GALLERY, if (isGallery) Transition.PUSH else Transition.POP)
+        val switchPeer = { navigate(if (isGallery) Page.DIRECTORY else Page.GALLERY, if (isGallery) Transition.PUSH else Transition.POP) }
+        val peer = icon(ui, if (isGallery) R.drawable.ic_notes else R.drawable.ic_gallery, if (isGallery) S.directory else S.gallery, R.id.sample_peer_link, switchPeer)
+        val settings = icon(ui, R.drawable.ic_settings, S.settings, R.id.sample_settings_link) { navigate(Page.SETTINGS) }
+        val links = LinearLayout(this).apply {
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            addView(peer)
+            addView(settings)
         }
-        links.addView(peer)
-        links.addView(settings)
-        val peerBelow = ui.button(getString(if (isGallery) R.string.directory else R.string.gallery), MiniButtonStyle.SECONDARY) {
-            navigate(if (isGallery) Page.DIRECTORY else Page.GALLERY, if (isGallery) Transition.PUSH else Transition.POP)
-        }.apply { visibility = View.GONE }
+        val peerBelow = ui.button(s(if (isGallery) S.directory else S.gallery), MiniButtonStyle.SECONDARY, onClick = switchPeer).apply { visibility = View.GONE }
         body.addView(peerBelow, fullWidth())
-        fun applyNavigationWidth(widthDp: Float) {
-            val configuration = resources.configuration
-            val inline = !configuration.isScreenRound && widthDp >= INLINE_NAV_MIN_WIDTH_DP &&
-                configuration.fontScale <= MiniLayout.MAX_TWO_COLUMN_FONT_SCALE
+        val applyNavWidth = { widthDp: Float ->
+            val c = resources.configuration
+            val inline = !c.isScreenRound && widthDp >= 166f && c.fontScale <= MiniLayout.MAX_TWO_COLUMN_FONT_SCALE
             peer.visibility = if (inline) View.VISIBLE else View.GONE
             peerBelow.visibility = if (inline) View.GONE else View.VISIBLE
         }
-        applyNavigationWidth(initialWidthDp)
-        scroll.onContentWidth = ::applyNavigationWidth
-        return ui.header(
-            title,
-            action = links,
-            onTitleClick = if (isGallery) {
-                { MiniHomeExit.finishWithoutTransition(this, removeTask = true) }
-            } else null,
-        )
+        applyNavWidth(initialWidthDp)
+        scroll.onContentWidth = applyNavWidth
+        return ui.header(title, action = links, onTitleClick = if (isGallery) ({ MiniHomeExit.finishWithoutTransition(this, removeTask = true) }) else null)
     }
 
     private fun buildGallery(ui: MiniUi, scroll: ContentScrollView, body: LinearLayout, initialWidthDp: Float) {
         val grid = ui.column(0)
         body.addView(grid, fullWidth())
-        val cells = fixtures.mapIndexed { index, fixture ->
-            val title = getString(fixture.album)
-            val art = coverArt(fixture.art)
+        val cells = Array(fixtures.size) { index ->
+            val f = fixtures[index]
+            val title = s(f.album)
+            val art = coverArt(this, f.scene)
             val click = {
                 activeIndex = index
                 positions[Page.COVER.ordinal] = 0
@@ -565,45 +484,45 @@ class MainActivity : Activity() {
             for (cell in cells) (cell.parent as? ViewGroup)?.removeView(cell)
             grid.removeAllViews()
             val gap = dp(tokens.dimensions.mediaGap)
-            for (start in cells.indices step columns) {
+            var start = 0
+            while (start < cells.size) {
                 val row = LinearLayout(this)
-                for (column in 0 until columns) {
-                    val end = start + column
+                for (col in 0 until columns) {
+                    val idx = start + col
                     row.addView(
-                        cells.getOrNull(end) ?: View(this),
-                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                            if (column > 0) marginStart = gap
-                        },
+                        if (idx < cells.size) cells[idx] else View(this),
+                        LinearLayout.LayoutParams(0, -2, 1f).apply { if (col > 0) marginStart = gap },
                     )
                 }
                 grid.addView(row, fullWidth().apply { if (start != 0) topMargin = gap })
+                start += columns
             }
             currentColumns = columns
         }
-        val initialConfig = resources.configuration
-        arrange(MiniLayout.columns(initialWidthDp, initialConfig.fontScale, initialConfig.isScreenRound))
-        val navigationWidth = scroll.onContentWidth
+        val c = resources.configuration
+        arrange(MiniLayout.columns(initialWidthDp, c.fontScale, c.isScreenRound))
+        val navWidth = scroll.onContentWidth
         scroll.onContentWidth = { width ->
-            navigationWidth?.invoke(width)
-            val configuration = resources.configuration
-            arrange(MiniLayout.columns(width, configuration.fontScale, configuration.isScreenRound))
+            navWidth?.invoke(width)
+            val cfg = resources.configuration
+            arrange(MiniLayout.columns(width, cfg.fontScale, cfg.isScreenRound))
         }
     }
 
     private fun buildDirectory(ui: MiniUi, body: LinearLayout) {
         if (!notesVisible) {
-            val restore = ui.button(getString(R.string.restore_notes), useGradient = gradient && isDark) {
+            val restore = ui.button(s(S.restore_notes), useGradient = gradient && isDark) {
                 notesVisible = true
                 saveSettings()
                 rerender()
             }
-            body.addView(ui.status(MiniStatus.EMPTY, getString(R.string.no_notes), action = restore), fullWidth())
+            body.addView(ui.status(MiniStatus.EMPTY, s(S.no_notes), action = restore), fullWidth())
             return
         }
-        fixtures.forEachIndexed { index, fixture ->
-            val title = getString(fixture.note)
-            val date = getString(R.string.note_date, fixture.day)
-            val subtitle = getString(R.string.note_meta, getString(R.string.note_format), date)
+        for (index in fixtures.indices) {
+            val f = fixtures[index]
+            val title = s(f.note)
+            val subtitle = s(S.note_meta, s(S.note_format), s(S.note_date, f.day))
             val click = {
                 activeIndex = index
                 positions[Page.NOTE.ordinal] = 0
@@ -614,41 +533,23 @@ class MainActivity : Activity() {
     }
 
     private fun buildSettingsHome(ui: MiniUi, body: LinearLayout) {
-        val themeSummary = getString(
-            when (themeMode) {
-                MiniThemeMode.DARK -> R.string.theme_dark
-                MiniThemeMode.LIGHT -> R.string.theme_light
-                MiniThemeMode.SYSTEM -> R.string.theme_system
-            },
-        )
-        val crownSummary = if (!crownCustomEnabled) {
-            getString(R.string.crown_summary_native)
-        } else {
-            val modeShort = getString(
-                when (crownMode) {
-                    CrownMode.STANDARD -> R.string.crown_mode_standard_short
-                    CrownMode.VERTICAL_WHEEL -> R.string.crown_mode_wheel_short
-                    CrownMode.ROTARY_ENCODER -> R.string.crown_mode_rotary_short
-                },
-            )
-            getString(R.string.crown_summary_custom, modeShort, crownSpeed)
+        val themeSummary = s(when (themeMode) { MiniThemeMode.DARK -> S.theme_dark; MiniThemeMode.LIGHT -> S.theme_light; MiniThemeMode.SYSTEM -> S.theme_system })
+        val crownSummary = if (!crownCustomEnabled) s(S.crown_summary_native) else {
+            val short = s(when (crownMode) { CrownMode.STANDARD -> S.crown_mode_standard_short; CrownMode.VERTICAL_WHEEL -> S.crown_mode_wheel_short; CrownMode.ROTARY_ENCODER -> S.crown_mode_rotary_short })
+            s(S.crown_summary_custom, short, crownSpeed)
         }
-        val langSummary = when (languageTag) {
-            "zh" -> getString(R.string.lang_zh)
-            "en" -> getString(R.string.lang_en)
-            else -> getString(R.string.lang_system)
-        }
-        val librarySummary = getString(if (notesVisible) R.string.library_summary_ready else R.string.library_summary_empty)
-        val versionSummary = versionLabel()
-
-        body.addView(entryRow(ui, R.string.section_appearance, themeSummary) { navigate(Page.SETTINGS_APPEARANCE) }, fullWidth())
-        body.addView(entryRow(ui, R.string.section_crown, crownSummary) { navigate(Page.SETTINGS_CROWN) }, fullWidth())
-        body.addView(entryRow(ui, R.string.section_language, langSummary) { navigate(Page.SETTINGS_LANGUAGE) }, fullWidth())
-        body.addView(entryRow(ui, R.string.section_library, librarySummary) { navigate(Page.SETTINGS_LIBRARY) }, fullWidth())
-        body.addView(entryRow(ui, R.string.section_about, versionSummary) { navigate(Page.ABOUT) }, fullWidth())
+        val langSummary = s(when (languageTag) { "zh" -> S.lang_zh; "en" -> S.lang_en; else -> S.lang_system })
+        val libSummary = s(if (notesVisible) S.library_summary_ready else S.library_summary_empty)
+        val info = packageInfo()
+        val versionSummary = s(S.about_version, info.versionName.orEmpty(), versionCodeOf(info))
+        body.addView(entryRow(ui, S.section_appearance, themeSummary) { navigate(Page.SETTINGS_APPEARANCE) }, fullWidth())
+        body.addView(entryRow(ui, S.section_crown, crownSummary) { navigate(Page.SETTINGS_CROWN) }, fullWidth())
+        body.addView(entryRow(ui, S.section_language, langSummary) { navigate(Page.SETTINGS_LANGUAGE) }, fullWidth())
+        body.addView(entryRow(ui, S.section_library, libSummary) { navigate(Page.SETTINGS_LIBRARY) }, fullWidth())
+        body.addView(entryRow(ui, S.section_about, versionSummary) { navigate(Page.ABOUT) }, fullWidth())
         body.addView(
-            ui.button(getString(R.string.restore_defaults), MiniButtonStyle.DANGER) {
-                showConfirmation(ui, R.string.restore_defaults, R.string.restore_defaults_message, R.string.restore, destructive = true) {
+            ui.button(s(S.restore_defaults), MiniButtonStyle.DANGER) {
+                showConfirmation(ui, S.restore_defaults, S.restore_defaults_message, S.restore, true) {
                     themeMode = MiniThemeMode.DARK
                     languageTag = "system"
                     gradient = false
@@ -667,317 +568,160 @@ class MainActivity : Activity() {
     }
 
     private fun buildAppearanceSettings(ui: MiniUi, body: LinearLayout) {
-        val modes = listOf(MiniThemeMode.DARK, MiniThemeMode.LIGHT, MiniThemeMode.SYSTEM)
-        body.addView(
-            ui.radioGroup(
-                listOf(getString(R.string.theme_dark), getString(R.string.theme_light), getString(R.string.theme_system)),
-                modes.indexOf(themeMode).coerceAtLeast(0),
-            ) { idx ->
-                val next = modes[idx]
-                if (next != themeMode) {
-                    themeMode = next
-                    saveSettings()
-                    rerender()
-                }
-            },
-            fullWidth(),
-        )
-        val gradientSwitch = ui.motionSwitchRow(getString(R.string.gradient_buttons), gradient && isDark) {
-            gradient = it
-            saveSettings()
-            rerender()
-        }
-        gradientSwitch.isEnabled = isDark
-        body.addView(gradientSwitch, fullWidth())
+        val modes = arrayOf(MiniThemeMode.DARK, MiniThemeMode.LIGHT, MiniThemeMode.SYSTEM)
+        body.addView(ui.radioGroup(listOf(s(S.theme_dark), s(S.theme_light), s(S.theme_system)), modes.indexOf(themeMode).coerceAtLeast(0)) { idx ->
+            if (modes[idx] != themeMode) { themeMode = modes[idx]; saveSettings(); rerender() }
+        }, fullWidth())
+        body.addView(ui.motionSwitchRow(s(S.gradient_buttons), gradient && isDark) { gradient = it; saveSettings(); rerender() }.apply { isEnabled = isDark }, fullWidth())
         if (!isDark) {
-            body.addView(
-                text(getString(R.string.gradient_buttons_dark_only), tokens.dimensions.captionSp, color = tokens.colors.muted).apply {
-                    setPaddingRelative(dp(tokens.dimensions.spaceMd), 0, dp(tokens.dimensions.spaceMd), 0)
-                },
-                fullWidth(),
-            )
+            body.addView(text(s(S.gradient_buttons_dark_only), tokens.dimensions.captionSp, color = tokens.colors.muted).apply {
+                setPaddingRelative(dp(tokens.dimensions.spaceMd), 0, dp(tokens.dimensions.spaceMd), 0)
+            }, fullWidth())
         }
-        body.addView(
-            ui.motionSwitchRow(getString(R.string.fullscreen_dialogs), fullscreenDialogs) {
-                fullscreenDialogs = it
-                saveSettings()
-            },
-            fullWidth(),
-        )
-        body.addView(
-            ui.motionSwitchRow(getString(R.string.motion_enabled), motionEnabled) {
-                motionEnabled = it
-                saveSettings()
-            },
-            fullWidth(),
-        )
-        body.addView(
-            ui.motionSwitchRow(getString(R.string.home_swipe_preview), homeSwipePreview) {
-                homeSwipePreview = it
-                saveSettings()
-            },
-            fullWidth(),
-        )
+        body.addView(ui.motionSwitchRow(s(S.fullscreen_dialogs), fullscreenDialogs) { fullscreenDialogs = it; saveSettings() }, fullWidth())
+        body.addView(ui.motionSwitchRow(s(S.motion_enabled), motionEnabled) { motionEnabled = it; saveSettings() }, fullWidth())
+        body.addView(ui.motionSwitchRow(s(S.home_swipe_preview), homeSwipePreview) { homeSwipePreview = it; saveSettings() }, fullWidth())
     }
 
     private fun buildCrownSettings(ui: MiniUi, body: LinearLayout) {
-        val modes = listOf(CrownMode.STANDARD, CrownMode.VERTICAL_WHEEL, CrownMode.ROTARY_ENCODER)
-        val modeGroup = ui.radioGroup(
-            listOf(
-                getString(R.string.crown_mode_standard),
-                getString(R.string.crown_mode_wheel),
-                getString(R.string.crown_mode_rotary),
-            ),
-            modes.indexOf(crownMode).coerceAtLeast(0),
-        ) { idx ->
-            crownMode = modes[idx]
-            saveSettings()
-            syncCrown()
+        val modes = arrayOf(CrownMode.STANDARD, CrownMode.VERTICAL_WHEEL, CrownMode.ROTARY_ENCODER)
+        val modeGroup = ui.radioGroup(listOf(s(S.crown_mode_standard), s(S.crown_mode_wheel), s(S.crown_mode_rotary)), modes.indexOf(crownMode).coerceAtLeast(0)) { idx ->
+            crownMode = modes[idx]; saveSettings(); syncCrown()
         }.apply { isEnabled = crownCustomEnabled }
-        val speedRow = ui.seekRow(
-            getString(R.string.crown_speed),
-            1..8,
-            crownSpeed,
-            { getString(R.string.crown_speed_value, it) },
-        ) {
-            crownSpeed = it
-            saveSettings()
-            syncCrown()
+        val speedRow = ui.seekRow(s(S.crown_speed), 1..8, crownSpeed, { s(S.crown_speed_value, it) }) {
+            crownSpeed = it; saveSettings(); syncCrown()
         }.apply { isEnabled = crownCustomEnabled }
-        body.addView(
-            ui.motionSwitchRow(getString(R.string.crown_enabled), crownCustomEnabled) {
-                crownCustomEnabled = it
-                modeGroup.isEnabled = it
-                speedRow.isEnabled = it
-                saveSettings()
-                syncCrown()
-            },
-            fullWidth(),
-        )
+        body.addView(ui.motionSwitchRow(s(S.crown_enabled), crownCustomEnabled) {
+            crownCustomEnabled = it; modeGroup.isEnabled = it; speedRow.isEnabled = it; saveSettings(); syncCrown()
+        }, fullWidth())
         body.addView(modeGroup, fullWidth())
         body.addView(speedRow, fullWidth())
     }
 
     private fun buildLanguageSettings(ui: MiniUi, body: LinearLayout) {
-        val options = listOf("system", "zh", "en")
-        body.addView(
-            ui.radioGroup(
-                listOf(getString(R.string.lang_system), getString(R.string.lang_zh), getString(R.string.lang_en)),
-                options.indexOf(languageTag).coerceAtLeast(0),
-            ) { idx ->
-                val next = options[idx]
-                if (next != languageTag) {
-                    languageTag = next
-                    saveSettings()
-                    recreate()
-                }
-            },
-            fullWidth(),
-        )
+        val options = arrayOf("system", "zh", "en")
+        body.addView(ui.radioGroup(listOf(s(S.lang_system), s(S.lang_zh), s(S.lang_en)), options.indexOf(languageTag).coerceAtLeast(0)) { idx ->
+            if (options[idx] != languageTag) { languageTag = options[idx]; saveSettings(); recreate() }
+        }, fullWidth())
     }
 
     private fun buildLibrarySettings(ui: MiniUi, body: LinearLayout) {
-        body.addView(
-            ui.button(getString(R.string.dialog_preview), MiniButtonStyle.SECONDARY) {
-                showInputDialogPreview(ui)
-            },
-            fullWidth(),
-        )
+        body.addView(ui.button(s(S.dialog_preview), MiniButtonStyle.SECONDARY) { showInputDialogPreview(ui) }, fullWidth())
         if (notesVisible) {
-            body.addView(
-                ui.button(getString(R.string.clear_notes), MiniButtonStyle.DANGER) {
-                    showConfirmation(ui, R.string.clear_notes, R.string.clear_notes_message, R.string.clear, destructive = true) {
-                        notesVisible = false
-                        positions[Page.DIRECTORY.ordinal] = 0
-                        saveSettings()
-                        rerender()
-                    }
-                },
-                fullWidth(),
-            )
+            body.addView(ui.button(s(S.clear_notes), MiniButtonStyle.DANGER) {
+                showConfirmation(ui, S.clear_notes, S.clear_notes_message, S.clear, true) {
+                    notesVisible = false; positions[Page.DIRECTORY.ordinal] = 0; saveSettings(); rerender()
+                }
+            }, fullWidth())
         } else {
-            body.addView(
-                ui.button(getString(R.string.restore_notes), useGradient = gradient && isDark) {
-                    notesVisible = true
-                    saveSettings()
-                    rerender()
-                },
-                fullWidth(),
-            )
+            body.addView(ui.button(s(S.restore_notes), useGradient = gradient && isDark) {
+                notesVisible = true; saveSettings(); rerender()
+            }, fullWidth())
         }
     }
 
     private fun buildAboutPage(ui: MiniUi, body: LinearLayout) {
         val info = packageInfo()
-        val versionName = info.versionName.orEmpty()
-        val versionCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
-        body.addView(infoCard(ui, listOf(
-            getString(R.string.app_name),
-            getString(R.string.about_version, versionName, versionCode),
-            getString(R.string.about_framework, versionName),
-            getString(R.string.about_package, packageName),
-            getString(R.string.about_license),
-            getString(R.string.about_privacy),
-        )), fullWidth())
-        body.addView(
-            ui.button(getString(R.string.check_updates), useGradient = gradient && isDark) {
-                openReleasesPage(ui)
-            },
-            fullWidth(),
-        )
-    }
-
-    private fun openReleasesPage(ui: MiniUi) {
-        val url = getString(R.string.updates_url)
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
-        try {
-            startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            showNoBrowserDialog(ui, url)
-        } catch (_: SecurityException) {
-            showNoBrowserDialog(ui, url)
-        }
-    }
-
-    private fun showNoBrowserDialog(ui: MiniUi, url: String) {
-        val dialog = ui.dialog(
-            title = getString(R.string.check_updates),
-            message = getString(R.string.updates_no_handler, url),
-            actions = listOf(
-                MiniAction(getString(R.string.copy_address), MiniButtonStyle.PRIMARY) {
-                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.check_updates), url))
-                    Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show()
-                },
-                MiniAction(getString(R.string.close), MiniButtonStyle.SECONDARY) {},
-            ),
-            style = currentDialogStyle(),
-        )
-        MiniDialogSwipe.attach(dialog, tokens)
-        dialogHost.show(dialog)
-    }
-
-    private fun entryRow(ui: MiniUi, titleRes: Int, summary: CharSequence, onClick: () -> Unit): View {
-        val chevron = ImageView(ui.context).apply {
-            val size = dp(18)
-            layoutParams = LinearLayout.LayoutParams(size, size)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setImageResource(R.drawable.ic_forward)
-            imageTintList = android.content.res.ColorStateList.valueOf(tokens.colors.muted)
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        return ui.itemRow(
-            title = getString(titleRes),
-            subtitle = summary,
-            trailing = chevron,
-            onClick = {
-                MiniHaptics.tap(chevron)
-                onClick()
-            },
-        )
-    }
-
-    private fun infoCard(ui: MiniUi, lines: List<String>): View {
+        val vn = info.versionName.orEmpty()
         val d = tokens.dimensions
         val c = tokens.colors
         val pad = dp(d.spaceMd)
-        val col = ui.column(d.spaceXs).apply {
+        val card = ui.column(d.spaceXs).apply {
             setPadding(pad, pad, pad, pad)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(d.radius).toFloat()
-                setColor(c.surface)
-            }
+            background = GradientDrawable().apply { cornerRadius = dp(d.radius).toFloat(); setColor(c.surface) }
         }
-        lines.forEachIndexed { index, line ->
-            col.addView(
-                text(
-                    line,
-                    if (index == 0) d.bodySp else d.captionSp,
-                    bold = index == 0,
-                    color = if (index == 0) c.onSurface else c.muted,
-                ),
-                fullWidth(),
-            )
+        val lines = arrayOf(
+            getString(R.string.app_name),
+            s(S.about_version, vn, versionCodeOf(info)),
+            s(S.about_framework, vn),
+            s(S.about_package, packageName),
+            s(S.about_license),
+            s(S.about_privacy),
+        )
+        for (i in lines.indices) {
+            card.addView(text(lines[i], if (i == 0) d.bodySp else d.captionSp, i == 0, if (i == 0) c.onSurface else c.muted), fullWidth())
         }
-        return col
+        body.addView(card, fullWidth())
+        body.addView(ui.button(s(S.check_updates), useGradient = gradient && isDark) { openReleasesPage(ui) }, fullWidth())
     }
 
-    private fun currentDialogStyle(): MiniConfirmStyle =
-        if (fullscreenDialogs) MiniConfirmStyle.FULLSCREEN else MiniConfirmStyle.CARD
+    private fun openReleasesPage(ui: MiniUi) {
+        val url = s(S.updates_url)
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+        } catch (_: Exception) {
+            val d = ui.dialog(
+                s(S.check_updates),
+                message = s(S.updates_no_handler, url),
+                actions = listOf(
+                    MiniAction(s(S.copy_address), MiniButtonStyle.PRIMARY) {
+                        (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(s(S.check_updates), url))
+                        Toast.makeText(this, s(S.copied), Toast.LENGTH_SHORT).show()
+                    },
+                    MiniAction(s(S.close)) {},
+                ),
+                style = dialogStyle(),
+            )
+            MiniDialogSwipe.attach(d, tokens)
+            dialogHost.show(d)
+        }
+    }
+
+    private fun entryRow(ui: MiniUi, titleId: Int, summary: CharSequence, onClick: () -> Unit): View {
+        val size = dp(18)
+        val chevron = ImageView(ui.context).apply {
+            layoutParams = LinearLayout.LayoutParams(size, size)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageResource(R.drawable.ic_forward)
+            imageTintList = ColorStateList.valueOf(tokens.colors.muted)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        return ui.itemRow(s(titleId), summary, trailing = chevron) { MiniHaptics.tap(chevron); onClick() }
+    }
+
+    private fun dialogStyle() = if (fullscreenDialogs) MiniConfirmStyle.FULLSCREEN else MiniConfirmStyle.CARD
 
     private fun showInputDialogPreview(ui: MiniUi) {
-        val input = ui.textField(initialText = previewName, hint = getString(R.string.dialog_preview_hint))
-        val errorText = TextView(ui.context).apply {
-            textSize = tokens.dimensions.captionSp.toFloat()
-            setTextColor(tokens.colors.danger)
-            visibility = View.GONE
-        }
+        val input = ui.textField(previewName, s(S.dialog_preview_hint))
+        val errorText = text("", tokens.dimensions.captionSp, color = tokens.colors.danger).apply { visibility = View.GONE }
         val content = ui.column(tokens.dimensions.spaceXs).apply {
             addView(input, fullWidth())
             addView(errorText, fullWidth())
         }
-        val dialog = ui.dialog(
-            title = getString(R.string.dialog_preview),
+        val d = ui.dialog(
+            s(S.dialog_preview),
             content = content,
             actions = listOf(
-                MiniAction(getString(R.string.dialog_preview_save), MiniButtonStyle.PRIMARY, dismissOnClick = false) {
+                MiniAction(s(S.dialog_preview_save), MiniButtonStyle.PRIMARY, dismissOnClick = false) {
                     val trimmed = input.text.toString().trim()
-                    if (trimmed.isEmpty()) {
-                        errorText.text = getString(R.string.dialog_preview_empty)
-                        errorText.visibility = View.VISIBLE
-                    } else {
-                        previewName = trimmed
-                        dialogHost.dismiss()
-                    }
+                    if (trimmed.isEmpty()) { errorText.text = s(S.dialog_preview_empty); errorText.visibility = View.VISIBLE }
+                    else { previewName = trimmed; dialogHost.dismiss() }
                 },
-                MiniAction(getString(R.string.cancel), MiniButtonStyle.SECONDARY) {},
+                MiniAction(s(S.cancel)) {},
             ),
-            style = currentDialogStyle(),
+            style = dialogStyle(),
         )
-        MiniDialogSwipe.attach(dialog, tokens)
-        dialogHost.show(dialog)
+        MiniDialogSwipe.attach(d, tokens)
+        dialogHost.show(d)
     }
 
-    private fun showConfirmation(
-        ui: MiniUi,
-        title: Int,
-        message: Int,
-        action: Int,
-        destructive: Boolean = false,
-        confirm: () -> Unit,
-    ) {
-        val dialog = ui.confirm(
-            getString(title),
-            getString(message),
-            getString(action),
-            getString(R.string.cancel),
-            destructive,
-            currentDialogStyle(),
-            confirm,
-        )
-        MiniDialogSwipe.attach(dialog, tokens)
-        dialogHost.show(dialog)
+    private fun showConfirmation(ui: MiniUi, title: Int, message: Int, action: Int, destructive: Boolean = false, confirm: () -> Unit) {
+        val d = ui.confirm(s(title), s(message), s(action), s(S.cancel), destructive, dialogStyle(), confirm)
+        MiniDialogSwipe.attach(d, tokens)
+        dialogHost.show(d)
     }
 
     private fun buildCover(ui: MiniUi, body: LinearLayout) {
-        val fixture = fixtures[activeIndex]
-        body.addView(ui.mediaCard().apply { bind(getString(fixture.album), coverArt(fixture.art)) }, fullWidth())
-        val controls = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        val previous = icon(ui, R.drawable.ic_back, R.string.previous_album) { moveAlbum(-1) }
-        val next = icon(ui, R.drawable.ic_forward, R.string.next_album) { moveAlbum(1) }
-        previous.isEnabled = activeIndex > 0
-        next.isEnabled = activeIndex < fixtures.lastIndex
-        controls.addView(previous)
-        controls.addView(
-            text(
-                getString(R.string.album_counter, activeIndex + 1, fixtures.size),
-                tokens.dimensions.captionSp,
-                color = tokens.colors.muted,
-            ).apply { gravity = Gravity.CENTER },
-            LinearLayout.LayoutParams(0, -2, 1f),
-        )
-        controls.addView(next)
-        body.addView(controls, fullWidth())
+        val f = fixtures[activeIndex]
+        body.addView(ui.mediaCard().apply { bind(s(f.album), coverArt(this@MainActivity, f.scene)) }, fullWidth())
+        val previous = icon(ui, R.drawable.ic_back, S.previous_album) { moveAlbum(-1) }.apply { isEnabled = activeIndex > 0 }
+        val next = icon(ui, R.drawable.ic_forward, S.next_album) { moveAlbum(1) }.apply { isEnabled = activeIndex < fixtures.lastIndex }
+        body.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(previous)
+            addView(text(s(S.album_counter, activeIndex + 1, fixtures.size), tokens.dimensions.captionSp, color = tokens.colors.muted).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(next)
+        }, fullWidth())
     }
 
     private fun moveAlbum(delta: Int) {
@@ -987,23 +731,19 @@ class MainActivity : Activity() {
     }
 
     private fun buildNote(body: LinearLayout) {
-        val fixture = fixtures[activeIndex]
-        body.addView(text(getString(fixture.note), tokens.dimensions.titleSp, bold = true), fullWidth())
-        body.addView(text(getString(fixture.body), tokens.dimensions.bodySp).apply { setLineSpacing(dp(4).toFloat(), 1f) }, fullWidth())
+        val f = fixtures[activeIndex]
+        body.addView(text(s(f.note), tokens.dimensions.titleSp, true), fullWidth())
+        body.addView(text(s(f.body), tokens.dimensions.bodySp).apply { setLineSpacing(dp(4).toFloat(), 1f) }, fullWidth())
     }
 
-    private fun packageInfo() = @Suppress("DEPRECATION") packageManager.getPackageInfo(packageName, 0)
-
-    private fun versionLabel(): String {
-        val info = packageInfo()
-        val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
-        return getString(R.string.about_version, info.versionName.orEmpty(), code)
-    }
+    private fun packageInfo() = packageManager.getPackageInfo(packageName, 0)
+    private fun versionCodeOf(info: android.content.pm.PackageInfo): Long =
+        if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
 
     private fun icon(ui: MiniUi, drawable: Int, label: Int, viewId: Int = View.NO_ID, action: () -> Unit) =
-        ui.iconButton(requireNotNull(getDrawable(drawable)), getString(label), action).apply { id = viewId }
+        ui.iconButton(requireNotNull(getDrawable(drawable)), s(label), action).apply { id = viewId }
 
-    private fun fullWidth() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    private fun fullWidth() = LinearLayout.LayoutParams(-1, -2)
 
     private fun text(value: CharSequence, size: Int, bold: Boolean = false, color: Int = tokens.colors.onBackground) = TextView(this).apply {
         this.text = value
@@ -1017,23 +757,13 @@ class MainActivity : Activity() {
     private inner class ContentScrollView : ScrollView(this@MainActivity) {
         var onContentWidth: ((Float) -> Unit)? = null
         private var lastWidth = -1
-
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
             super.onSizeChanged(w, h, oldw, oldh)
             if (w > 0 && lastWidth != w) {
                 lastWidth = w
                 val widthDp = (w / resources.displayMetrics.density).roundToInt().toFloat()
-                // 延迟到尺寸变化完成后再增删子视图，避免在测量/布局阶段触发重排。
-                post {
-                    if (isAttachedToWindow && currentScroll === this) {
-                        onContentWidth?.invoke(widthDp)
-                    }
-                }
+                post { if (isAttachedToWindow && currentScroll === this) onContentWidth?.invoke(widthDp) }
             }
         }
-    }
-
-    private companion object {
-        const val INLINE_NAV_MIN_WIDTH_DP = 166f
     }
 }

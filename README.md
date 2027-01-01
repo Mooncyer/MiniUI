@@ -23,14 +23,15 @@ MiniUI 是为 Android 手表设计的 Kotlin 原生 View 组件库与全栈基�
 
 ## 下载与安装
 
-从 [GitHub 发行版](https://github.com/Mooncyer/MiniUI/releases/latest) 获取 Maven 归档包 `miniui-0.2.2-Beta-maven.zip` 或演示 APK `sample-release.apk` 与 `SHA256SUMS.txt`：
+从 [GitHub 发行版](https://github.com/Mooncyer/MiniUI/releases/latest) 获取 Maven 归档包 `miniui-0.2.3-Beta-maven.zip` 或演示 APK `MiniUI-v0.2.3-Beta.apk` 与 `SHA256SUMS.txt`：
 
 ```groovy
-dependencies { implementation 'mini.ui:miniui-view:0.2.2-Beta' }
+dependencies { implementation 'mini.ui:miniui-view:0.2.3-Beta' }
 ```
 
 请通过 Maven 坐标接入（不要仅复制单个 AAR，以免遗漏 `miniui-tokens` 依赖）。
 
+> **发布说明**：如无必要，不再提供 ABI 分包；APK 文件命名形如 `MiniPic-v0.2.0.apk`（如有分包则为 `MiniPic-v0.2.0-armeabi-v7a.apk`）。
 > **升级提示**：演示应用 `applicationId` 已由 `mini.ui.sample` 变更为 `mini.ui`，安装新演示 APK 前请视需要卸载旧版（两者可共存但配置不互通）。
 
 ## 权限与隐私
@@ -43,7 +44,7 @@ dependencies { implementation 'mini.ui:miniui-view:0.2.2-Beta' }
 | 项目 | 配置 |
 | --- | --- |
 | 演示应用包名 | `mini.ui`（`namespace` 与源码包名保持 `mini.ui.sample`） |
-| 版本 | `0.2.2-Beta`（`sample` `versionCode=6`） |
+| 版本 | `0.2.3-Beta`（`sample` `versionCode=6`） |
 | 最低 / 目标 / 编译 SDK | API 23 / API 35 / API 36 |
 | 语言与工具链 | Kotlin `2.5.0`、AGP `9.5.3`、Gradle `9.9.4`、JDK 17+ |
 | 构建脚本依赖 | Python 3（仅打包、测量与工具单测使用） |

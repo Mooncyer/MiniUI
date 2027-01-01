@@ -24,6 +24,11 @@ python3 tools/package-maven.py --apk sample/build/outputs/apk/release/sample-rel
 ./gradlew :miniui-view:connectedDebugAndroidTest :sample:connectedDebugAndroidTest
 ```
 
+## 发布产物与命名约定
+
+- 如无必要，不再提供 ABI 分包；无 native `.so` 的纯 Kotlin/Java 应用仅发布单通用 APK。
+- APK 文件命名应形如 `MiniPic-v0.2.0.apk`（无分包）或 `MiniPic-v0.2.0-armeabi-v7a.apk`（如有分包）；本仓库演示应用对应 `MiniUI-v<version>.apk`。
+
 ## 代码与文档约定
 
 - 保持零额外运行时依赖（`miniui-view` 仅依赖 `miniui-tokens` 与 Android 平台 API 23+）。

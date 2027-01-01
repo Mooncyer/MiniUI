@@ -16,7 +16,6 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.Window
 import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
@@ -57,7 +56,8 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
     private val d = tokens.dimensions
     private val c = tokens.colors
     private val palette = MiniUiPalette(tokens)
-    private val cardDialogCancelFill by lazy { compositeOver(c.neutralRipple, c.surface) }
+    private var _cardDialogCancelFill: Int? = null
+    private val cardDialogCancelFill: Int get() = _cardDialogCancelFill ?: compositeOver(c.neutralRipple, c.surface).also { _cardDialogCancelFill = it }
 
     fun page(): MiniPage = MiniPage(context, tokens).also { it.disableForceDark() }
 
@@ -517,41 +517,30 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
             }
             actions.forEachIndexed { index, action ->
                 val isDestructiveCard = !fullscreen && (action.style == MiniButtonStyle.DANGER || (destructivePrimary && index == 0))
-                val button = when {
-                    fullscreen -> createButton(action.label, action.style, action.useGradient) {
-                        if (action.dismissOnClick) {
-                            if (actionHandled) return@createButton
-                            actionHandled = true
-                            dialog.dismiss()
-                        }
-                        action.onClick()
+                val isPrimaryCard = !fullscreen && (action.style == MiniButtonStyle.PRIMARY || isDestructiveCard)
+                val buttonStyle = when {
+                    fullscreen -> action.style
+                    isPrimaryCard -> MiniButtonStyle.PRIMARY
+                    else -> MiniButtonStyle.SECONDARY
+                }
+                val button = createButton(
+                    label = action.label,
+                    style = buttonStyle,
+                    useGradient = action.useGradient && !isDestructiveCard,
+                    fillOverride = when {
+                        fullscreen -> null
+                        isDestructiveCard -> c.danger
+                        isPrimaryCard -> c.accent
+                        else -> cardDialogCancelFill
+                    },
+                    textColorOverride = if (isPrimaryCard) c.onAccent else null,
+                ) {
+                    if (action.dismissOnClick) {
+                        if (actionHandled) return@createButton
+                        actionHandled = true
+                        dialog.dismiss()
                     }
-                    action.style == MiniButtonStyle.PRIMARY || isDestructiveCard -> createButton(
-                        label = action.label,
-                        style = MiniButtonStyle.PRIMARY,
-                        useGradient = action.useGradient && !isDestructiveCard,
-                        fillOverride = if (isDestructiveCard) c.danger else c.accent,
-                        textColorOverride = c.onAccent,
-                    ) {
-                        if (action.dismissOnClick) {
-                            if (actionHandled) return@createButton
-                            actionHandled = true
-                            dialog.dismiss()
-                        }
-                        action.onClick()
-                    }
-                    else -> createButton(
-                        label = action.label,
-                        style = MiniButtonStyle.SECONDARY,
-                        fillOverride = cardDialogCancelFill,
-                    ) {
-                        if (action.dismissOnClick) {
-                            if (actionHandled) return@createButton
-                            actionHandled = true
-                            dialog.dismiss()
-                        }
-                        action.onClick()
-                    }
+                    action.onClick()
                 }.apply { isEnabled = action.enabled }
                 addView(button, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
                     if (index > 0) topMargin = context.dp(d.spaceXs)
@@ -622,30 +611,10 @@ class MiniUi(val context: Context, val tokens: MiniTokens = MiniTokens.Dark) {
             miniText(size, color, bold, palette = palette)
         }
 
-    @Suppress("DEPRECATION")
     private fun syncFullscreenBars(window: Window?) {
         window ?: return
-        val light = !tokens.isDark
-        if (Build.VERSION.SDK_INT >= 30) {
-            val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
-        } else {
-            var flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-            if (light) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-            if (light && Build.VERSION.SDK_INT >= 26) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            window.decorView.systemUiVisibility = flags
-        }
-        if (Build.VERSION.SDK_INT < 35) {
-            window.statusBarColor = Color.TRANSPARENT
-            window.navigationBarColor = Color.TRANSPARENT
-        }
-        if (Build.VERSION.SDK_INT >= 29) {
-            window.isStatusBarContrastEnforced = false
-            window.isNavigationBarContrastEnforced = false
-        }
+        MiniWindowBars.configure(window, tokens.isDark)
+        MiniWindowBars.updateAppearance(window, tokens.isDark)
     }
 }
 

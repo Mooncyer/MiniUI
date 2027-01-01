@@ -23,14 +23,15 @@ MiniUI is a native Kotlin Android View component library and full-stack foundati
 
 ## Download & Integration
 
-Download `miniui-0.2.2-Beta-maven.zip` or `sample-release.apk` with `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Mooncyer/MiniUI/releases/latest), register the extracted `maven/` directory, and add:
+Download `miniui-0.2.3-Beta-maven.zip` or `MiniUI-v0.2.3-Beta.apk` with `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Mooncyer/MiniUI/releases/latest), register the extracted `maven/` directory, and add:
 
 ```groovy
-dependencies { implementation 'mini.ui:miniui-view:0.2.2-Beta' }
+dependencies { implementation 'mini.ui:miniui-view:0.2.3-Beta' }
 ```
 
 Always depend on the Maven coordinate rather than copying a standalone AAR so that `miniui-tokens` resolves transitively.
 
+> **Release naming policy**: ABI splits are omitted unless strictly needed; APKs follow `MiniPic-v0.2.0.apk` (or `MiniPic-v0.2.0-armeabi-v7a.apk` when split).
 > **Upgrade note**: The sample app `applicationId` changed from `mini.ui.sample` to `mini.ui`. Uninstall the previous sample package if you do not want both installed side by side.
 
 ## Permissions & Privacy
@@ -43,7 +44,7 @@ Always depend on the Maven coordinate rather than copying a standalone AAR so th
 | Item | Value |
 | --- | --- |
 | Sample Application ID | `mini.ui` (`namespace` & packages remain `mini.ui.sample`) |
-| Version | `0.2.2-Beta` (`sample` `versionCode=6`) |
+| Version | `0.2.3-Beta` (`sample` `versionCode=6`) |
 | Min / Target / Compile SDK | API 23 / API 35 / API 36 |
 | Toolchain | Kotlin `2.5.0`, AGP `9.5.3`, Gradle `9.9.4`, JDK 17+ |
 | Packaging scripts | Python 3 |

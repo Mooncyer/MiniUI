@@ -1,5 +1,12 @@
 # 变更记录
 
+## 0.2.3-Beta - 2027-01-01
+
+- **代码与资源精简**：
+  - `miniui-view`：移除 20 处 `by lazy`（避免生成匿名 lambda 与 `SynchronizedLazyImpl`）、合并 `buildDialog` 重复分支、复用 `MiniWindowBars`、用纯整数 `lerpColor` 替代 `ArgbEvaluator`，并启用 `-Xno-call-assertions -Xno-param-assertions -Xno-receiver-assertions`。
+  - `sample`：将 `ic_launcher_monochrome.xml` 移至 `res/drawable-v26/`（消除 API 23 兜底 PNG），移除重复 `drawable/ic_launcher.xml`，构建期将非清单双语文案打包为压缩资产 `assets/s.bin`，紧凑化 `CoverArt` 矢量场景数据，排除 `kotlin/**` 与 `LineNumberTable`，启用 R8 `-repackageclasses '' -allowaccessmodification -mergeinterfacesaggressively`。
+- **发布规范**：明确“如无必要，不再提供 ABI 分包；APK 文件命名形如 `MiniPic-v0.2.0.apk`（如有分包则为 `MiniPic-v0.2.0-armeabi-v7a.apk`）”，演示包发布名统一为 `MiniUI-v<tag>.apk`。
+
 ## 0.2.2-Beta - 2027-01-01
 
 ### 库层共性增强
