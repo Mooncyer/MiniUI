@@ -23,10 +23,10 @@ MiniUI 是为 Android 手表设计的 Kotlin 原生 View 组件库与全栈基�
 
 ## 下载与安装
 
-从 [GitHub 发行版](https://github.com/Mooncyer/MiniUI/releases/latest) 获取 Maven 归档包 `miniui-0.2.3-Beta-maven.zip` 或演示 APK `MiniUI-v0.2.3-Beta.apk` 与 `SHA256SUMS.txt`：
+从 [GitHub 发行版](https://github.com/Mooncyer/MiniUI/releases/latest) 获取 Maven 归档包 `miniui-0.2.3-maven.zip` 或演示 APK `MiniUI-v0.2.3.apk` 与 `SHA256SUMS.txt`：
 
 ```groovy
-dependencies { implementation 'mini.ui:miniui-view:0.2.3-Beta' }
+dependencies { implementation 'mini.ui:miniui-view:0.2.3' }
 ```
 
 请通过 Maven 坐标接入（不要仅复制单个 AAR，以免遗漏 `miniui-tokens` 依赖）。
@@ -44,7 +44,7 @@ dependencies { implementation 'mini.ui:miniui-view:0.2.3-Beta' }
 | 项目 | 配置 |
 | --- | --- |
 | 演示应用包名 | `mini.ui`（`namespace` 与源码包名保持 `mini.ui.sample`） |
-| 版本 | `0.2.3-Beta`（`sample` `versionCode=6`） |
+| 版本 | `0.2.3`（`sample` `versionCode=6`） |
 | 最低 / 目标 / 编译 SDK | API 23 / API 35 / API 36 |
 | 语言与工具链 | Kotlin `2.5.0`、AGP `9.5.3`、Gradle `9.9.4`、JDK 17+ |
 | 构建脚本依赖 | Python 3（仅打包、测量与工具单测使用） |

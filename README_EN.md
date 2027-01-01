@@ -23,10 +23,10 @@ MiniUI is a native Kotlin Android View component library and full-stack foundati
 
 ## Download & Integration
 
-Download `miniui-0.2.3-Beta-maven.zip` or `MiniUI-v0.2.3-Beta.apk` with `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Mooncyer/MiniUI/releases/latest), register the extracted `maven/` directory, and add:
+Download `miniui-0.2.3-maven.zip` or `MiniUI-v0.2.3.apk` with `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Mooncyer/MiniUI/releases/latest), register the extracted `maven/` directory, and add:
 
 ```groovy
-dependencies { implementation 'mini.ui:miniui-view:0.2.3-Beta' }
+dependencies { implementation 'mini.ui:miniui-view:0.2.3' }
 ```
 
 Always depend on the Maven coordinate rather than copying a standalone AAR so that `miniui-tokens` resolves transitively.
@@ -44,7 +44,7 @@ Always depend on the Maven coordinate rather than copying a standalone AAR so th
 | Item | Value |
 | --- | --- |
 | Sample Application ID | `mini.ui` (`namespace` & packages remain `mini.ui.sample`) |
-| Version | `0.2.3-Beta` (`sample` `versionCode=6`) |
+| Version | `0.2.3` (`sample` `versionCode=6`) |
 | Min / Target / Compile SDK | API 23 / API 35 / API 36 |
 | Toolchain | Kotlin `2.5.0`, AGP `9.5.3`, Gradle `9.9.4`, JDK 17+ |
 | Packaging scripts | Python 3 |

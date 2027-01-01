@@ -1,6 +1,6 @@
 # 变更记录
 
-## 0.2.3-Beta - 2027-01-01
+## 0.2.3 - 2027-01-02
 
 - **代码与资源精简**：
   - `miniui-view`：移除 20 处 `by lazy`（避免生成匿名 lambda 与 `SynchronizedLazyImpl`）、合并 `buildDialog` 重复分支、复用 `MiniWindowBars`、用纯整数 `lerpColor` 替代 `ArgbEvaluator`，并启用 `-Xno-call-assertions -Xno-param-assertions -Xno-receiver-assertions`。
