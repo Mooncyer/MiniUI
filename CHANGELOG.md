@@ -1,5 +1,24 @@
 # 变更记录
 
+## 0.2.4 - 2027-01-02
+
+### 库层增强（`miniui-view`）
+
+- **`SwipeBack.kt`**：
+  - 为 `MiniSwipeBackLayout` 新增默认向后兼容属性 `protectEditTextOnFullScreenSwipe: Boolean = true`，允许全屏多行编辑页在无选区时使用全屏左/右滑手势（默认仍保护单行输入框与弹窗 `EditText`）。
+  - 追踪 `requestDisallowInterceptTouchEvent` 状态并在 `dispatchTouchEvent()` 中对已通过受保护控件校验的水平滑动执行安全接管（补发 `ACTION_CANCEL` 清理子视图状态），解决 Android 11 / 手表 ROM 上 `EditText` 软键盘展开后拦截水平滑动（包括边缘右滑）的问题。
+  - `hitsProtectedControl()` 跳过根节点自身的 `isShown` 判断以支持无窗口单元测试。
+- **`SwipeBackInstrumentedTest.kt`**：新增 `swipeBackRespectsProtectEditTextFlagAndCallback()`，验证 `protectEditTextOnFullScreenSwipe` 开关、`requestDisallowInterceptTouchEvent` 接管与宿主 `isControlProtected` 选区保护。
+
+### 演示应用（`sample`）重构
+
+- **全新通用组件演示主页（`versionCode = 7`）**：彻底移除面向特定下游应用的「相册 / 笔记」演示内容与文案，重构为覆盖全部公开组件、模板与特性的通用框架演示中心：
+  - **基础组件**：按钮与图标（主/渐变/次/危险/禁用、75% 图标、`attachPressScale`、`MiniHaptics`）、选择与滑块（原生 `switchRow` 重入保护对照、`motionSwitchRow`、`seekRow` 默认与偏移区间 `RangeInfo`、`radioGroup` 含 `-1` 重置、`textField`）、列表与媒体卡（`row` 长按、`itemRow` 前后插槽、抽象几何 `MiniMediaCard` 与 `MiniLayout.columns()` 实时视口信息）。
+  - **页面与弹窗**：状态与切换（`EMPTY` / `LOADING` / `ERROR` + `MiniTransitions.swapContent()`）、弹窗与确认框（`CARD`/`FULLSCREEN`、`confirm`、`dialog` 异步校验与 `MiniDialogSwipe`）、操作页模板（`ui.actionPage()` 居中无标题与带标题滚动双模式）。
+  - **动效与交互**：转场与手势（`enterFadeSlide`、`attachPressScale` 及 `SeekBar`/`HorizontalScrollView`/`EditText` 受保护控件区）、表冠诊断（实时展示 `CrownDiagnostics.describe(event)`，退出即静默）。
+  - **系统与变量**：设计变量可视化（12 语义色 + Hex、深色渐变、排版阶梯、尺寸与 `MiniMotion` 契约）与渐进式设置中心。
+- **构建产物**：无 ABI 分包，`MiniUI-v0.2.4.apk`（88,421 B，R8 签名 Release），`miniui-0.2.4-maven.zip`（244,790 B）。
+
 ## 0.2.3 - 2027-01-02
 
 - **代码与资源精简**：

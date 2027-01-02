@@ -154,6 +154,13 @@ class MiniSwipeBackLayout(
     var hapticFeedbackEnabledOnCommit: Boolean = false
     var edgeWidthDp: Float = MiniSwipeMath.EDGE_WIDTH_DP
 
+    /**
+     * 全屏横滑时是否默认保护所有 [EditText]（防止在单行输入框内误触发返回）。
+     * 若宿主为全屏多行编辑页并希望仅在有选区时保护，可设为 `false` 并在
+     * [MiniSwipeBackCallbacks.isControlProtected] 中按需判定。
+     */
+    var protectEditTextOnFullScreenSwipe: Boolean = true
+
     /** 可选左缘轻遮罩色（默认 `0` 关闭，保持最少图层原则）。 */
     var homePreviewScrimColor: Int = 0
 
@@ -177,6 +184,8 @@ class MiniSwipeBackLayout(
     private var allowFullScreenBack = false
     private var allowFullScreenForward = false
     private var dragging = false
+    private var childDisallowedIntercept = false
+    private var interceptedInDispatch = false
     private var dragMode = DragMode.NONE
     private var topView: View? = null
     private var previewView: View? = null
@@ -185,7 +194,18 @@ class MiniSwipeBackLayout(
     private var scrimView: View? = null
     private var inAppBackdropView: View? = null
 
+    override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
+        childDisallowedIntercept = disallowIntercept
+        super.requestDisallowInterceptTouchEvent(disallowIntercept)
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (interceptedInDispatch) {
+            if (event.actionMasked == MotionEvent.ACTION_MOVE) {
+                velocityTracker?.addMovement(event)
+            }
+            return onTouchEvent(event)
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 callbacks?.beforeTouchDown()
@@ -222,9 +242,21 @@ class MiniSwipeBackLayout(
                 }
             }
             MotionEvent.ACTION_MOVE -> {
-                if (edgeDir != 0 || fullScreenGesture) velocityTracker?.addMovement(event)
+                if (edgeDir != 0 || fullScreenGesture) {
+                    velocityTracker?.addMovement(event)
+                    if (!dragging && childDisallowedIntercept && tryStartDrag(event)) {
+                        interceptedInDispatch = true
+                        val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+                        try {
+                            super.dispatchTouchEvent(cancel)
+                        } finally {
+                            cancel.recycle()
+                        }
+                        return true
+                    }
+                }
             }
-            MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> {
                 if (!dragging) resetGestureState(keepViews = false)
             }
         }
@@ -241,52 +273,57 @@ class MiniSwipeBackLayout(
                 resetGestureState(keepViews = false)
             }
             MotionEvent.ACTION_MOVE -> if (edgeDir != 0 || fullScreenGesture) {
-                val rawDx = event.x - downX
-                val rawDy = event.y - downY
-                val axisRatio = if (fullScreenGesture) MiniSwipeMath.FULLSCREEN_AXIS_RATIO else MiniSwipeMath.EDGE_AXIS_RATIO
-                val minMove = maxOf(
-                    slop.toFloat(),
-                    (if (fullScreenGesture) MiniSwipeMath.FULLSCREEN_MIN_MOVE_DP else MiniSwipeMath.EDGE_MIN_MOVE_DP) * density,
-                )
-                if (edgeDir == 0 && fullScreenGesture) {
-                    val resolved = MiniSwipeMath.resolveFullScreenDirection(
-                        rawDx = rawDx,
-                        rawDy = rawDy,
-                        slop = slop.toFloat(),
-                        minMove = minMove,
-                        axisRatio = axisRatio,
-                        allowBack = allowFullScreenBack,
-                        allowForward = allowFullScreenForward,
-                    )
-                    if (resolved == Int.MIN_VALUE) {
-                        resetGestureState(keepViews = false)
-                    } else if (resolved != 0) {
-                        edgeDir = resolved
-                        if (beginDrag(edgeDir > 0)) {
-                            dragging = true
-                            updateDragOffset(currentOffset(event))
-                            return true
-                        }
-                        resetGestureState(keepViews = false)
-                    }
-                    return false
-                }
-                val signedDx = rawDx * edgeDir
-                val absDx = abs(rawDx)
-                val absDy = abs(rawDy)
-                val verticalDominant = absDy > slop && absDx <= absDy * (if (fullScreenGesture) 1.1f else 1.0f)
-                val wrongDirection = fullScreenGesture && signedDx < -slop
-                if (verticalDominant || wrongDirection) {
-                    resetGestureState(keepViews = false)
-                } else if (signedDx > minMove && absDx > absDy * axisRatio) {
-                    if (beginDrag(edgeDir > 0)) {
-                        dragging = true
-                        updateDragOffset(currentOffset(event))
-                        return true
-                    }
-                    resetGestureState(keepViews = false)
-                }
+                return tryStartDrag(event)
             }
+        }
+        return false
+    }
+
+    private fun tryStartDrag(event: MotionEvent): Boolean {
+        val rawDx = event.x - downX
+        val rawDy = event.y - downY
+        val axisRatio = if (fullScreenGesture) MiniSwipeMath.FULLSCREEN_AXIS_RATIO else MiniSwipeMath.EDGE_AXIS_RATIO
+        val minMove = maxOf(
+            slop.toFloat(),
+            (if (fullScreenGesture) MiniSwipeMath.FULLSCREEN_MIN_MOVE_DP else MiniSwipeMath.EDGE_MIN_MOVE_DP) * density,
+        )
+        if (edgeDir == 0 && fullScreenGesture) {
+            val resolved = MiniSwipeMath.resolveFullScreenDirection(
+                rawDx = rawDx,
+                rawDy = rawDy,
+                slop = slop.toFloat(),
+                minMove = minMove,
+                axisRatio = axisRatio,
+                allowBack = allowFullScreenBack,
+                allowForward = allowFullScreenForward,
+            )
+            if (resolved == Int.MIN_VALUE) {
+                resetGestureState(keepViews = false)
+            } else if (resolved != 0) {
+                edgeDir = resolved
+                if (beginDrag(edgeDir > 0)) {
+                    dragging = true
+                    updateDragOffset(currentOffset(event))
+                    return true
+                }
+                resetGestureState(keepViews = false)
+            }
+            return false
+        }
+        val signedDx = rawDx * edgeDir
+        val absDx = abs(rawDx)
+        val absDy = abs(rawDy)
+        val verticalDominant = absDy > slop && absDx <= absDy * (if (fullScreenGesture) 1.1f else 1.0f)
+        val wrongDirection = fullScreenGesture && signedDx < -slop
+        if (verticalDominant || wrongDirection) {
+            resetGestureState(keepViews = false)
+        } else if (signedDx > minMove && absDx > absDy * axisRatio) {
+            if (beginDrag(edgeDir > 0)) {
+                dragging = true
+                updateDragOffset(currentOffset(event))
+                return true
+            }
+            resetGestureState(keepViews = false)
         }
         return false
     }
@@ -586,6 +623,8 @@ class MiniSwipeBackLayout(
         allowFullScreenBack = false
         allowFullScreenForward = false
         dragging = false
+        childDisallowedIntercept = false
+        interceptedInDispatch = false
         dragMode = DragMode.NONE
         if (!keepViews) {
             topView = null
@@ -606,8 +645,11 @@ class MiniSwipeBackLayout(
         rawY: Float,
         cb: MiniSwipeBackCallbacks,
     ): Boolean {
-        if (!view.isShown) return false
-        val isBuiltInProtected = view is SeekBar || view is EditText || view is MiniSeekRow || view is HorizontalScrollView
+        if (view !== this && !view.isShown) return false
+        val isBuiltInProtected = view is SeekBar ||
+            (protectEditTextOnFullScreenSwipe && view is EditText) ||
+            view is MiniSeekRow ||
+            view is HorizontalScrollView
         if (isBuiltInProtected || cb.isControlProtected(view, rawX, rawY)) {
             view.getLocationOnScreen(location)
             if (rawX >= location[0] && rawX <= location[0] + view.width &&

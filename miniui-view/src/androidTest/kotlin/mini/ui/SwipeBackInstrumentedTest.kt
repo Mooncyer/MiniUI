@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -90,6 +91,66 @@ class SwipeBackInstrumentedTest {
         val scroll = ScrollView(context).apply { isSaveEnabled = true }
         MiniScrollState.restore(scroll, 0)
         assertFalse(scroll.isSaveEnabled)
+    }
+
+    @Test fun swipeBackRespectsProtectEditTextFlagAndCallback() = onMain { context ->
+        val instantTokens = MiniTokens.Dark.copy(motion = MiniMotion(pageExitMs = 0, minSettleMs = 0))
+        val container = MiniSwipeBackLayout(context, instantTokens).apply {
+            fullScreenSwipeEnabled = true
+        }
+        var backCommitted = 0
+        var forwardCommitted = 0
+        var protectSelection = false
+        container.callbacks = object : MiniSwipeBackCallbacks {
+            override fun canSwipeBack(): Boolean = true
+            override fun canSwipeForward(): Boolean = true
+            override fun onSwipeBackCommitted(dragOffsetX: Float, previewView: View?) { backCommitted++ }
+            override fun onSwipeForwardCommitted(dragOffsetX: Float, previewView: View?, outgoingView: View?) {
+                forwardCommitted++
+            }
+            override fun isControlProtected(view: View, rawX: Float, rawY: Float): Boolean =
+                protectSelection && view is EditText
+        }
+        val edit = object : EditText(context) {
+            override fun isShown(): Boolean = visibility == View.VISIBLE
+        }
+        container.addView(edit, FrameLayout.LayoutParams(240, 300))
+        container.measure(
+            View.MeasureSpec.makeMeasureSpec(240, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+        )
+        container.layout(0, 0, 240, 300)
+
+        // 默认 protectEditTextOnFullScreenSwipe = true，全屏从 EditText 滑动被保护。
+        val t1 = SystemClock.uptimeMillis()
+        dispatchTouch(container, t1, t1, MotionEvent.ACTION_DOWN, 120f, 150f)
+        dispatchTouch(container, t1, t1 + 16, MotionEvent.ACTION_MOVE, 220f, 150f)
+        dispatchTouch(container, t1, t1 + 32, MotionEvent.ACTION_UP, 230f, 150f)
+        assertEquals(0, backCommitted)
+
+        // 关闭默认 EditText 保护后，即便子视图请求 disallowIntercept，无选区仍允许全屏右滑与左滑。
+        container.protectEditTextOnFullScreenSwipe = false
+        val t2 = t1 + 200
+        dispatchTouch(container, t2, t2, MotionEvent.ACTION_DOWN, 120f, 150f)
+        container.requestDisallowInterceptTouchEvent(true)
+        dispatchTouch(container, t2, t2 + 16, MotionEvent.ACTION_MOVE, 220f, 150f)
+        dispatchTouch(container, t2, t2 + 32, MotionEvent.ACTION_UP, 230f, 150f)
+        assertEquals(1, backCommitted)
+
+        val t3 = t2 + 200
+        dispatchTouch(container, t3, t3, MotionEvent.ACTION_DOWN, 120f, 150f)
+        container.requestDisallowInterceptTouchEvent(true)
+        dispatchTouch(container, t3, t3 + 16, MotionEvent.ACTION_MOVE, 20f, 150f)
+        dispatchTouch(container, t3, t3 + 32, MotionEvent.ACTION_UP, 10f, 150f)
+        assertEquals(1, forwardCommitted)
+
+        // 宿主回调返回 true（模拟有选区）时再次保护。
+        protectSelection = true
+        val t4 = t3 + 200
+        dispatchTouch(container, t4, t4, MotionEvent.ACTION_DOWN, 120f, 150f)
+        dispatchTouch(container, t4, t4 + 16, MotionEvent.ACTION_MOVE, 220f, 150f)
+        dispatchTouch(container, t4, t4 + 32, MotionEvent.ACTION_UP, 230f, 150f)
+        assertEquals(1, backCommitted)
     }
 
     private fun dispatchTouch(view: View, downTime: Long, eventTime: Long, action: Int, x: Float, y: Float) {

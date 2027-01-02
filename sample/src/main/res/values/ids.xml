@@ -1,17 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item name="sample_scroll" type="id" />
-    <item name="sample_gallery" type="id" />
-    <item name="sample_directory" type="id" />
+    <item name="sample_home" type="id" />
+    <item name="sample_buttons" type="id" />
+    <item name="sample_inputs" type="id" />
+    <item name="sample_cards" type="id" />
+    <item name="sample_status" type="id" />
+    <item name="sample_dialogs" type="id" />
+    <item name="sample_action_page" type="id" />
+    <item name="sample_motion" type="id" />
+    <item name="sample_crown_diag" type="id" />
+    <item name="sample_tokens" type="id" />
     <item name="sample_settings" type="id" />
     <item name="sample_settings_appearance" type="id" />
     <item name="sample_settings_crown" type="id" />
     <item name="sample_settings_language" type="id" />
-    <item name="sample_settings_library" type="id" />
     <item name="sample_about" type="id" />
-    <item name="sample_cover" type="id" />
-    <item name="sample_note" type="id" />
-    <item name="sample_peer_link" type="id" />
     <item name="sample_settings_link" type="id" />
     <item name="sample_reset" type="id" />
+    <item name="sample_status_host" type="id" />
 </resources>

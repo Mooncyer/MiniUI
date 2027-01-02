@@ -21,7 +21,6 @@ import mini.ui.MiniRadioGroup
 import mini.ui.MiniSeekRow
 import mini.ui.MiniTokens
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,12 +34,14 @@ class SampleActivityTest {
     @Test fun coldStartAppliesSystemBarAppearanceForBothThemes() = withFixtureSettings {
         for (light in listOf(false, true)) {
             withActivity(light = light) {
-                assertNotNull(findViewById<View>(R.id.sample_gallery))
+                assertNotNull(findViewById<View>(R.id.sample_home))
                 if (Build.VERSION.SDK_INT >= 30) {
                     val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
                         WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                    assertEquals(if (light) mask else 0,
-                        checkNotNull(window.insetsController).systemBarsAppearance and mask)
+                    assertEquals(
+                        if (light) mask else 0,
+                        checkNotNull(window.insetsController).systemBarsAppearance and mask,
+                    )
                 }
             }
         }
@@ -49,7 +50,7 @@ class SampleActivityTest {
     @Test fun headerIconButtonsUseTheirReducedVisibleAndClickableBounds() = withFixtureSettings {
         val expected = (MiniTokens.Dark.dimensions.touchMin * 0.75f *
             instrumentation.targetContext.resources.displayMetrics.density).roundToInt()
-        for ((page, label) in listOf("gallery" to S.settings, "settings" to S.back)) {
+        for ((page, label) in listOf("home" to S.settings, "settings" to S.back)) {
             withActivity(page = page) {
                 val button = descendants().single { it.contentDescription == s(label) }
                 assertEquals(expected, button.width)
@@ -59,10 +60,10 @@ class SampleActivityTest {
         }
     }
 
-    @Test fun galleryOpensOriginalArtworkAndCrownScrollsCurrentViewport() = withFixtureSettings {
+    @Test fun homeOpensShowcasePagesAndCrownScrollsViewport() = withFixtureSettings {
         withActivity {
             val scroll = scroll()
-            assertNotNull(findViewById<View>(R.id.sample_gallery))
+            assertNotNull(findViewById<View>(R.id.sample_home))
             assertTrue(scroll.canScrollVertically(1))
             val event = scrollEvent(-33f)
             try {
@@ -72,45 +73,44 @@ class SampleActivityTest {
                 event.recycle()
             }
             scroll.scrollTo(0, 0)
-            val cover = scroll.descendants().first { it.contentDescription == s(S.album_ridge) }
-            assertTrue(cover.performClick())
-            assertNotNull(findViewById<View>(R.id.sample_cover))
-            val previous = descendants().first { it.contentDescription == s(S.previous_album) }
-            val next = descendants().first { it.contentDescription == s(S.next_album) }
-            assertFalse(previous.isEnabled)
-            assertTrue(next.isEnabled)
+            val entry = scroll.descendants().first { it.contentDescription?.toString()?.startsWith(s(S.nav_buttons)) == true }
+            assertTrue(entry.performClick())
+            assertNotNull(findViewById<View>(R.id.sample_buttons))
+        }
+    }
+
+    @Test fun statusPageCyclesAllThreeStates() = withFixtureSettings {
+        withActivity(page = "status") {
+            assertNotNull(findViewById<View>(R.id.sample_status))
+            val next = scroll().descendants().first { it is TextView && it.text.toString() == s(S.status_next) }
+            val texts0 = findViewById<View>(R.id.sample_status_host).descendants().filterIsInstance<TextView>().map { it.text.toString() }.toList()
+            assertTrue(texts0.contains(s(S.status_empty_title)))
             assertTrue(next.performClick())
-            assertTrue(descendants().first { it.contentDescription == s(S.previous_album) }.isEnabled)
+            val texts1 = findViewById<View>(R.id.sample_status_host).descendants().filterIsInstance<TextView>().map { it.text.toString() }.toList()
+            assertTrue(texts1.contains(s(S.status_loading_title)))
+            assertTrue(next.performClick())
+            val texts2 = findViewById<View>(R.id.sample_status_host).descendants().filterIsInstance<TextView>().map { it.text.toString() }.toList()
+            assertTrue(texts2.contains(s(S.status_error_title)))
         }
     }
 
-    @Test fun directoryOpensNoteDetailWithStableId() = withFixtureSettings {
-        withActivity(page = "directory") {
-            assertNotNull(findViewById<View>(R.id.sample_directory))
-            val noteRow = scroll().descendants().first { it.contentDescription?.toString()?.startsWith(s(S.note_ridge)) == true }
-            assertTrue(noteRow.performClick())
-            assertNotNull(findViewById<View>(R.id.sample_note))
+    @Test fun actionPageSwitchesCenteredAndHeaderModes() = withFixtureSettings {
+        withActivity(page = "action_page") {
+            assertNotNull(findViewById<View>(R.id.sample_action_page))
+            val toggle = scroll().descendants().first { it is TextView && it.text.toString() == s(S.action_mode_centered) }
+            assertTrue(toggle.performClick())
+            val after = scroll().descendants().filterIsInstance<TextView>().map { it.text.toString() }.toList()
+            assertTrue(after.contains(s(S.action_mode_header)))
         }
     }
 
-    @Test fun emptyNotesStateAndRestoreActionWork() = withFixtureSettings {
-        assertTrue(preferences.edit().putBoolean("notes", false).commit())
-        withActivity(page = "directory") {
-            val texts = scroll().descendants().filterIsInstance<TextView>().map { it.text.toString() }.toList()
-            assertTrue(texts.contains(s(S.no_notes)))
-            val restore = scroll().descendants().first { it is TextView && it.text.toString() == s(S.restore_notes) }
-            assertTrue(restore.performClick())
-            assertTrue(preferences.getBoolean("notes", false))
-        }
-    }
-
-    @Test fun nativeCrownPathDelegatesWithoutCrash() = withFixtureSettings {
+    @Test fun nativeCrownAndDiagnosticsPathsDoNotCrash() = withFixtureSettings {
         assertTrue(preferences.edit().putBoolean("crown", false).commit())
-        withActivity {
+        withActivity(page = "crown_diag") {
+            assertNotNull(findViewById<View>(R.id.sample_crown_diag))
             val scroll = scroll()
             val event = scrollEvent(-33f)
             try {
-                // crown=false 时交还系统默认 ScrollView 分发路径，不发生异常。
                 dispatchGenericMotionEvent(event)
                 assertTrue(scroll.scrollY >= 0)
             } finally {
@@ -132,7 +132,6 @@ class SampleActivityTest {
             scroll.scrollTo(0, SCROLL_POSITION)
             assertEquals(SCROLL_POSITION, scroll.scrollY)
             val group = page.descendants().filterIsInstance<MiniRadioGroup>().single()
-            // 即使没有设置 OnClickListener，RadioButton 也会更新选中状态。
             group.getChildAt(1).performClick()
         }
         withActivity(page = "settings_crown") {
@@ -145,31 +144,30 @@ class SampleActivityTest {
         val base = instrumentation.targetContext
         val config = Configuration(base.resources.configuration).apply { setLocale(Locale.ENGLISH) }
         val english = base.createConfigurationContext(config)
-        assertEquals("Albums", english.s(S.gallery))
-        assertEquals("Notes", english.s(S.directory))
+        assertEquals("Buttons & Icons", english.s(S.nav_buttons))
+        assertEquals("Design Tokens", english.s(S.nav_tokens))
         assertEquals("Settings", english.s(S.settings))
     }
 
-    @Test fun baselineAndLibraryUseTheSameGalleryAndDirectoryGeometry() = withFixtureSettings {
-        for (page in listOf("gallery", "directory")) {
-            val dimensions = ArrayList<Pair<Int, Int>>(2)
-            for (baseline in listOf(false, true)) {
-                withActivity(page = page, baseline = baseline) {
-                    val scroll = scroll()
-                    val content = scroll.getChildAt(0)
-                    dimensions += content.width to content.height
-                }
+    @Test fun baselineAndLibraryUseTheSameCardsGeometry() = withFixtureSettings {
+        val dimensions = ArrayList<Pair<Int, Int>>(2)
+        for (baseline in listOf(false, true)) {
+            withActivity(page = "cards", baseline = baseline) {
+                val content = scroll().getChildAt(0)
+                dimensions += content.width to content.height
             }
-            assertEquals("$page native baseline size differs", dimensions[0], dimensions[1])
         }
+        assertEquals("cards native baseline size differs", dimensions[0], dimensions[1])
     }
 
     private fun scrollEvent(vscroll: Float): MotionEvent {
         val now = SystemClock.uptimeMillis()
         val pointer = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE }
         val coords = MotionEvent.PointerCoords().apply { setAxisValue(MotionEvent.AXIS_VSCROLL, vscroll) }
-        return MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1, arrayOf(pointer), arrayOf(coords),
-            0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
+        return MotionEvent.obtain(
+            now, now, MotionEvent.ACTION_SCROLL, 1, arrayOf(pointer), arrayOf(coords),
+            0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0,
+        )
     }
 
     private fun withFixtureSettings(test: () -> Unit) {
@@ -179,8 +177,8 @@ class SampleActivityTest {
                 .putString("theme_mode", "dark")
                 .putString("language", "system")
                 .putString("crown_mode", "STANDARD")
-                .putBoolean("notes", true)
                 .putBoolean("crown", true)
+                .putBoolean("motion", false)
                 .putInt("speed", 7)
                 .putBoolean("home_swipe_preview", true)
                 .commit(),
@@ -189,7 +187,7 @@ class SampleActivityTest {
             test()
         } finally {
             val edit = preferences.edit()
-            for (key in listOf("theme_mode", "language", "crown_mode", "light", "gradient", "notes", "crown", "speed", "home_swipe_preview")) {
+            for (key in listOf("theme_mode", "language", "crown_mode", "light", "gradient", "motion", "crown", "speed", "home_swipe_preview")) {
                 when (val value = old[key]) {
                     is Boolean -> edit.putBoolean(key, value)
                     is Int -> edit.putInt(key, value)
@@ -201,8 +199,13 @@ class SampleActivityTest {
         }
     }
 
-    private fun withActivity(page: String = "gallery", baseline: Boolean = false, light: Boolean = false, after: MainActivity.() -> Unit = {},
-        block: MainActivity.() -> Unit) {
+    private fun withActivity(
+        page: String = "home",
+        baseline: Boolean = false,
+        light: Boolean = false,
+        after: MainActivity.() -> Unit = {},
+        block: MainActivity.() -> Unit,
+    ) {
         val intent = Intent(Intent.ACTION_MAIN).setClass(instrumentation.targetContext, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra("page", page).putExtra("baseline", baseline).putExtra("light", light).putExtra("gradient", false)
